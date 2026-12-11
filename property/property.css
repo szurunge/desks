@@ -1,0 +1,56 @@
+/* Property Desk extras. Sizes in rem (Text size setting). */
+.scols { display: flex; align-items: flex-end; gap: 10px; overflow-x: auto; padding: 4px 2px 0; min-height: calc(var(--scol-h) + 3.2rem); }
+.scol { flex: 1 0 3.4rem; max-width: 6rem; display: flex; flex-direction: column; align-items: stretch; gap: 4px; border-radius: 6px; }
+.scol-val { font-size: 0.75rem; text-align: center; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.scol-bar { display: flex; flex-direction: column-reverse; border-radius: 4px 4px 0 0; overflow: hidden; }
+.scol-seg { min-height: 1px; }
+.scol-label { font-size: 0.7rem; color: var(--text-secondary); text-align: center; border-top: 1px solid var(--axis); padding-top: 4px; white-space: nowrap; }
+.chart-table summary { cursor: pointer; font-size: 0.7812rem; color: var(--text-secondary); margin-top: 4px; }
+.chart-table table { margin-top: 6px; }
+
+.alert-list { display: flex; flex-direction: column; }
+.alert-list a { display: flex; align-items: flex-start; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--gridline); color: var(--text-primary); text-decoration: none; }
+.alert-list a:last-child { border-bottom: 0; }
+.alert-list a:hover span:last-child { text-decoration: underline; }
+.alert-list .chip { flex: none; }
+
+.quick-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.problems { display: flex; flex-wrap: wrap; gap: 6px; }
+.detail { border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+.detail h3 { font-size: 0.8125rem; font-weight: 600; margin-top: 4px; }
+.sub-list { display: flex; flex-direction: column; }
+.sub-list > div { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 7px 0; border-bottom: 1px solid var(--gridline); }
+.sub-list > div:last-child { border-bottom: 0; }
+.figure-line { font-size: 1.125rem; font-weight: 600; }
+.figure-line .muted { font-size: 0.875rem; font-weight: 400; }
+.est { font-size: 0.6875rem; padding: 0 6px; border-radius: 99px; border: 1px dashed var(--axis); color: var(--text-secondary); white-space: nowrap; font-weight: 400; }
+.meter-row.demand { grid-template-columns: minmax(110px, 30%) 1fr auto; }
+.meter-row.demand .meter-val { width: auto; white-space: nowrap; }
+button.meter-row { width: 100%; border: 0; background: none; text-align: left; font: inherit; cursor: pointer; }
+.timeline { list-style: none; display: flex; flex-direction: column; }
+.timeline li { display: grid; grid-template-columns: 18px 1fr auto; gap: 10px; align-items: start; padding: 0 0 14px; position: relative; }
+.timeline li::before { content: ''; position: absolute; left: 8px; top: 16px; bottom: 0; width: 2px; background: var(--gridline); }
+.timeline li:last-child::before { display: none; }
+.timeline .dot { width: 14px; height: 14px; margin-top: 3px; border-radius: 50%; border: 2px solid var(--axis); background: var(--surface-1); position: relative; z-index: 1; }
+.timeline li.done .dot { background: var(--good); border-color: var(--good); }
+.timeline li.doing .dot { background: var(--warning); border-color: var(--warning); }
+.fab { display: none; }
+@media (max-width: 880px) {
+  .fab { display: grid; place-items: center; position: fixed; right: 16px; bottom: calc(76px + env(safe-area-inset-bottom)); width: 3.5rem; height: 3.5rem; border-radius: 50%; border: 0; background: var(--btn); color: #fff; font-size: 1.75rem; box-shadow: 0 4px 14px rgb(0 0 0 / 25%); z-index: 20; }
+  .hero .value { font-size: 2.5rem; }
+}
+/* Tax how-to, filters, documents, links */
+.howto { margin: 8px 0 4px; padding-left: 1.4em; display: grid; gap: 4px; }
+.howto li { padding-left: 2px; }
+input.filter { width: min(220px, 100%); padding: 5px 9px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-1); color: var(--text-primary); font: inherit; font-size: 0.8125rem; }
+.block { display: block; }
+.pre { white-space: pre-wrap; }
+tr.muted-row td { color: var(--text-secondary); }
+.link-group + .link-group { margin-top: 14px; }
+.link-group h4 { margin: 0 0 4px; font-size: 0.8125rem; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.04em; }
+.list-row .grow { flex: 1; }
+.doc-progress { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px 24px; }
+.doc-progress-row { display: grid; grid-template-columns: 9.5em 1fr auto; align-items: center; gap: 10px; font-size: 0.8125rem; }
+.doc-progress-row .meter { margin: 0; }
+.note-card .note-body { white-space: pre-wrap; }
+@media print { .fab, .quick-actions { display: none !important; } }
