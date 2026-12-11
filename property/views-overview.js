@@ -20,7 +20,29 @@
       h('p', { text: 'Enter the home once, then add each payment as it happens. Rough is fine; everything can be changed later.' }),
       h('ol', { class: 'next' }, steps.map((s) => h('li', null, h('a', { href: '#/' + s[2] },
         h('strong', { text: (s[0] ? '✓ ' : '') + s[1] }), h('span', { class: 'muted', text: s[0] ? 'Done' : 'Open' }))))),
-      h('div', { class: 'row' }, h('button', { class: 'btn-link', type: 'button', onclick: () => PA.update((dd) => { dd.meta.setupDone = true; }) }, 'Hide this')));
+      h('div', { class: 'row' }, h('button', { 'data-edit': '', class: 'btn-link', type: 'button', onclick: () => PA.update((dd) => { dd.meta.setupDone = true; }) }, 'Hide this')));
+  }
+
+  // ---------- What's new (view-only devices) ----------
+  // From the sync log of this device: changes that arrived since the previous visit.
+  function whatsNew() {
+    if (!PA.sync || !PA.sync.changes) return null;
+    const st = PA.ui.whatsNew = PA.ui.whatsNew || { loading: false, list: null };
+    if (!st.list && !st.loading) {
+      st.loading = true;
+      PA.sync.changes().then((all) => { st.list = all || []; }, () => { st.list = []; })
+        .finally(() => { st.loading = false; PA.render(); });
+      return null;
+    }
+    if (!st.list) return null;
+    const since = U.lastLooked || '';
+    const fresh = st.list.filter((c) => !since || String(c.at) > since);
+    const lines = [].concat(...fresh.map((c) => c.lines || [])).slice(0, 12);
+    const when = since ? new Date(since).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '';
+    return PA.card(since ? 'What’s new since you last looked (' + when + ')' : 'What’s new',
+      lines.length
+        ? h('ul', { class: 'whats-new' }, lines.map((l) => h('li', { class: 'small', text: l })))
+        : h('p', { class: 'muted', text: 'Nothing new' + (when ? ' since ' + when : '') + '.' }));
   }
 
   // ---------- Overview ----------
@@ -32,11 +54,16 @@
     const sub = [home.project, home.tower && 'Tower ' + home.tower, home.unit && 'Unit ' + home.unit, home.builder].filter(Boolean).join(' · ');
     const root = h('div', { class: 'page' },
       PA.pageHead(home.name || 'Your new home', sub || 'Cost, payments, loan, papers and progress in one place.',
-        h('button', { class: 'btn primary', type: 'button', onclick: () => U.openPayment(null) }, '+ Add payment')));
-    const setup = d.meta.setupDone ? null : setupCard(d);
-    if (setup) root.append(setup);
-    const nudge = PA.backupNudge();
-    if (nudge) root.append(nudge);
+        h('button', { 'data-edit': '', class: 'btn primary', type: 'button', onclick: () => U.openPayment(null) }, '+ Add payment')));
+    if (PA.readOnly) {
+      const news = whatsNew();
+      if (news) root.append(news);
+    } else {
+      const setup = d.meta.setupDone ? null : setupCard(d);
+      if (setup) root.append(setup);
+      const nudge = PA.backupNudge();
+      if (nudge) root.append(nudge);
+    }
 
     root.append(h('div', { class: 'grid cols-2' },
       h('section', { class: 'card hero' },
@@ -85,7 +112,7 @@
         alerts.length ? U.alertList(alerts.slice(0, 12)) : h('p', { class: 'muted', text: 'Nothing needs attention.' }),
         alerts.length > 12 ? PA.note(alerts.length - 12 + ' more on the other pages.') : null),
       latestCard(d)));
-    root.append(h('button', { class: 'fab', type: 'button', 'aria-label': 'Add payment', onclick: () => U.openPayment(null) }, '+'));
+    root.append(h('button', { 'data-edit': '', class: 'fab', type: 'button', 'aria-label': 'Add payment', onclick: () => U.openPayment(null) }, '+'));
     return root;
   };
 
@@ -126,7 +153,7 @@
       PA.crud({
         id: 'stages', noun: 'stage', rows: d.stages,
         empty: 'No stages yet. Add the usual stages, then set the expected dates: the money plan uses them.',
-        extra: d.stages.length || d.meta.starter.stages ? null : h('button', { class: 'btn', type: 'button', onclick: () => PA.pui.addStarter('stages') }, 'Add the usual stages'),
+        extra: d.stages.length || d.meta.starter.stages ? null : h('button', { 'data-edit': '', class: 'btn', type: 'button', onclick: () => PA.pui.addStarter('stages') }, 'Add the usual stages'),
         fields: [
           { key: 'name', label: 'Stage', required: true },
           { key: 'status', label: 'Status', type: 'select', options: O.stageStatus },

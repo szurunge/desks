@@ -187,7 +187,8 @@
     return out;
   };
 
-  // RERA: no more than 10% of the agreement value before a registered agreement.
+  // RERA: no more than 10% of the agreement value before a registered agreement. GST on
+  // that 10% is allowed on top (the GST rate is taken from the agreement-value head).
   C.advanceCheck = function (d) {
     const av = num(d.home.agreementValue);
     if (!av) return null;
@@ -195,7 +196,9 @@
     const early = d.payments.filter((p) => p.payee === 'builder' && (!reg || String(p.date) < reg));
     const ids = new Set(early.map((p) => p.id));
     const paid = sum(early, (p) => p.amount) + sum(d.tdsEntries.filter((t) => ids.has(t.paymentId)), (t) => t.amount);
-    const limit = av * 0.1;
+    const head = d.costHeads.find((x) => x.kind === 'agreement');
+    const gstRate = head && num(head.amount) ? num(head.gst) / num(head.amount) : 0;
+    const limit = round(av * 0.1 * (1 + gstRate));
     return { paid, limit, over: paid > limit + TOL, registered: !!reg };
   };
 
@@ -312,7 +315,14 @@
       }
     }
     if (!p.bankVerified) out.push({ kind: 'notVerified', status: 'info', amount, text: 'Not verified in statement' });
-    if (p.payee === 'builder' && C.tdsApplies(d) && !p.tdsDismissed && !d.tdsEntries.some((t) => t.paymentId === p.id)) {
+    // A top-up for a demand whose TDS was already recorded in full (on an earlier payment) needs none.
+    const demandTdsDone = (p.allocations || []).length && (p.allocations || []).every((a) => {
+      const dm = a.demandId && d.demands.find((x) => x.id === a.demandId);
+      if (!dm) return false;
+      const want = num(dm.amount) * num(d.settings.tdsRatePct) / 100;
+      return want > 0 && sum(d.tdsEntries.filter((t) => t.demandId === dm.id), (t) => t.amount) >= want - TOL;
+    });
+    if (p.payee === 'builder' && C.tdsApplies(d) && !p.tdsDismissed && !demandTdsDone && !d.tdsEntries.some((t) => t.paymentId === p.id)) {
       out.push({ kind: 'noTds', status: 'warning', amount, text: 'No TDS recorded for this payment' });
     }
     return out;
@@ -719,7 +729,7 @@
       C.demandFlags(d, dm, n).forEach((f) => { if (st.status !== 'paid') out.push({ status: f.status, text: dm.name + ': ' + f.text, page: 'cost' }); });
     });
     const adv = C.advanceCheck(d);
-    if (adv && adv.over) out.push({ status: 'critical', text: 'Paid ' + PA.money(adv.paid) + ' to the builder before a registered agreement. RERA does not allow more than 10% (' + PA.money(adv.limit) + ') before a registered agreement.', page: 'payments' });
+    if (adv && adv.over) out.push({ status: 'critical', text: 'Paid ' + PA.money(adv.paid) + ' to the builder before a registered agreement. RERA does not allow more than 10% of the agreement value (' + PA.money(adv.limit) + ' with GST) before a registered agreement.', page: 'payments' });
     const m = C.matching(d, n);
     const noReceipt = m.payments.filter((r) => r.problems.some((x) => x.kind === 'noReceipt')).length;
     if (noReceipt) out.push({ status: 'warning', text: noReceipt + (noReceipt === 1 ? ' payment has' : ' payments have') + ' no receipt', page: 'matching' });

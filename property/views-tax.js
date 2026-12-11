@@ -45,7 +45,7 @@
     out.push(PA.cardWith('TDS entries', h('div', { class: 'row' },
       rows.length ? h('button', { class: 'btn small', type: 'button', onclick: () => PA.ics(C.dates(d).filter((x) => x.kind === 'tdsDeposit' || x.kind === 'tdsCert'), 'tds-dates.ics') }, 'Add dates to calendar') : null,
       rows.length ? h('button', { class: 'btn small', type: 'button', onclick: () => tdsCsv(d, rows) }, 'CSV') : null,
-      PA.readOnly ? null : h('button', { class: 'btn small', type: 'button', onclick: () => U.openTds(null) }, '+ Add TDS entry')),
+      PA.readOnly ? null : h('button', { 'data-edit': '', class: 'btn small', type: 'button', onclick: () => U.openTds(null) }, '+ Add TDS entry')),
       rows.length
         ? h('div', { class: 'table-wrap' }, h('table', { class: 'stack' },
             h('thead', null, h('tr', null, ['Deducted', 'Buyer', 'Amount', 'Form', 'Deposit by', 'Certificate by', 'Status', ''].map((t, i) => h('th', { class: i === 2 ? 'num' : i === 7 ? 'act' : null, text: t })))),
@@ -54,7 +54,7 @@
               const probs = C.tdsProblems(d, t);
               const forms = C.formNames(d, dt.deductedOn);
               const ow = C.owner(d, t.buyerId);
-              return h('tr', { class: 'clickable', onclick: (e) => { if (!e.target.closest('a, button')) U.openTds(t); } },
+              return h('tr', { class: PA.readOnly ? null : 'clickable', onclick: PA.readOnly ? null : (e) => { if (!e.target.closest('a, button')) U.openTds(t); } },
                 h('td', { 'data-label': 'Deducted', text: PA.fmtDate(dt.deductedOn) }),
                 h('td', { 'data-label': 'Buyer', text: ow ? ow.name : '—' }),
                 h('td', { class: 'num', 'data-label': 'Amount', text: M(t.amount) }),

@@ -53,4 +53,10 @@ tr.muted-row td { color: var(--text-secondary); }
 .doc-progress-row { display: grid; grid-template-columns: 9.5em 1fr auto; align-items: center; gap: 10px; font-size: 0.8125rem; }
 .doc-progress-row .meter { margin: 0; }
 .note-card .note-body { white-space: pre-wrap; }
+/* View-only devices and "Preview as Dad": no controls that change data */
+body.read-only [data-edit], body.read-only .fab { display: none !important; }
+.preview-bar { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  margin: 0 0 12px; padding: 8px 12px; border-radius: 8px; background: var(--accent, #1b64be); color: #fff; font-size: 0.875rem; }
+.preview-bar .btn { background: #fff; color: #0b0b0b; border-color: transparent; }
+.whats-new li { padding: 3px 0; }
 @media print { .fab, .quick-actions { display: none !important; } }

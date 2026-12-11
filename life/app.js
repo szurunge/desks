@@ -13,6 +13,7 @@
       { label: 'Records', items: [['vault', 'Documents, links, notes', 'folder'], ['settings', 'Settings', 'sliders']] },
     ],
     migrate: window.PA.lifeMigrate,
+    demo: 'demo/life-demo.json', // built by tools/make_demo.py --site
     // PA.defaults comes from seed.js.
   });
 })();

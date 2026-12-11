@@ -20,9 +20,47 @@
     }, opts);
   };
 
+  // ---------- view-only devices and "Preview as Dad" ----------
+  // Dad's device joins with a read-only token: PA.readOnly is true there (set by sync).
+  // "Preview as Dad" sets it on this device until stopped (never saved, never synced).
+  const U = PA.pui;
+  U.previewDad = function (on) {
+    if (on) {
+      if (PA.readOnly) return;
+      PA.ui.previewDad = true;
+      PA.readOnly = true;
+      PA.go('overview');
+    } else {
+      PA.ui.previewDad = false;
+      PA.readOnly = !!(PA.sync && PA.sync.role === 'viewer');
+    }
+    PA.render();
+  };
+  const previewBar = () => (PA.ui.previewDad
+    ? PA.h('div', { class: 'preview-bar', role: 'status' },
+        PA.h('span', { text: 'Preview: this is what Dad sees (view only).' }),
+        PA.h('button', { class: 'btn small', type: 'button', onclick: () => U.previewDad(false) }, 'Stop preview'))
+    : null);
+  // "Since you last looked": the time of the previous visit on this device (not in the data).
+  try {
+    const KEY = 'property:lastLooked';
+    U.lastLooked = localStorage.getItem(KEY) || '';
+    localStorage.setItem(KEY, new Date().toISOString());
+  } catch (e) { U.lastLooked = ''; }
+  Object.keys(PA.views).forEach((id) => {
+    const view = PA.views[id];
+    PA.views[id] = function () {
+      document.body.classList.toggle('read-only', !!PA.readOnly);
+      const bar = previewBar();
+      const node = view.apply(this, arguments);
+      return bar ? PA.h('div', null, bar, node) : node;
+    };
+  });
+
   PA.start({
     id: 'property',
     title: 'Property Desk',
+    demo: 'demo/property-demo.json', // "Load demo data" in Your data (shared/demo.js)
     home: 'overview',
     tabs: ['overview', 'payments', 'loan', 'documents'].filter((id) => PA.views[id]),
     nav,

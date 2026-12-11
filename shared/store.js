@@ -193,7 +193,7 @@
 
   // ---------- the store ----------
   const store = (PA.store = {
-    data: null, mode: 'local', backend: null, version: null, state: 'saved', savedAt: null,
+    data: null, mode: 'local', backend: null, version: null, state: 'saved', savedAt: null, demo: false,
     conflict: false, error: null, onChange: null,
   });
   const notify = () => store.onChange && store.onChange();
@@ -210,6 +210,7 @@
           return { error: body.error || 'The server could not read the data file.' };
         }
         if (isJson && res.ok) {
+          store.demo = res.headers.get('X-Desk-Demo') === '1'; // python3 server.py --demo
           const backend = serverBackend(id);
           await backend.init();
           return { backend, doc: await res.json(), version: res.headers.get('ETag') };

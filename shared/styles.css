@@ -395,6 +395,8 @@ button.list-title:hover { text-decoration: underline; }
 /* ---------- phone layout (platform.md 3) ---------- */
 .brand-status { display: none; }
 .tabbar { display: none; }
+.banner.demo { border: 2px dashed var(--warning, #b7791f); background: color-mix(in srgb, var(--warning, #b7791f) 12%, var(--surface-1)); justify-content: flex-start; }
+.banner.demo strong { letter-spacing: 0.06em; }
 .banner.info { border-color: color-mix(in srgb, var(--accent) 45%, transparent); background: color-mix(in srgb, var(--accent) 8%, var(--surface-1)); }
 
 @media (max-width: 880px) {

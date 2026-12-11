@@ -143,6 +143,9 @@
 
   PA.syncCard = function () {
     if (!PA.sync) return null;
+    if (PA.store && PA.store.demo) {
+      return PA.card('Sync between devices', PA.note('Sync is off in the demo, so demo data can never reach a real vault.'));
+    }
     const s = S();
     const notCovered = PA.note('What the sealing does not cover: on each device the data is stored unsealed, so it works offline. The phone’s own lock screen protects it; keep the phone locked. The token is stored on the device; a stolen token alone gives only sealed data.');
 

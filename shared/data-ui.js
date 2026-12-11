@@ -175,6 +175,7 @@
         h('button', { class: 'btn', type: 'button', onclick: () => saveBackup(false) }, 'Save plain backup'),
         h('button', { class: 'btn', type: 'button', onclick: () => picker.click() }, 'Restore from a backup'),
         h('button', { class: 'btn', type: 'button', onclick: eraseAll }, 'Erase all data'),
+        PA.demo ? PA.demo.button() : null,
         picker),
       PA.note('“Save backup” makes one file with all data and attached files, locked with a passphrase. Keep it somewhere other than this device. A plain backup is not locked.'),
       daily);

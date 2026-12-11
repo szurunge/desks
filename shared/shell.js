@@ -118,7 +118,7 @@
     else if (st.conflict) { cls = 'failed'; text = 'Not saving: reload needed'; }
     else if (st.state === 'failed') { cls = 'failed'; text = st.mode === 'server' ? 'Could not save. Is the server running?' : 'Could not save on this device. Retrying…'; }
     else if (st.state === 'pending') { cls = 'pending'; text = 'Saving…'; }
-    else text = (st.mode === 'server' ? 'Saved to data/' + desk.id + '.json' : 'Saved on this device') + (time ? ' · ' + time : '');
+    else text = (st.mode === 'server' ? 'Saved to ' + (st.demo ? 'demo/' : 'data/') + desk.id + '.json' : 'Saved on this device') + (time ? ' · ' + time : '');
     // Sync status as a second line; a sync problem turns the dot amber.
     const syncText = PA.sync && PA.sync.statusText ? PA.sync.statusText() : null;
     if (syncText && !cls && ['error', 'locked', 'update-app'].includes(PA.sync.state)) cls = 'pending';
@@ -178,7 +178,11 @@
     }
     const install = page === desk.home && PA.pwa ? PA.pwa.installCard() : null;
     const readOnly = PA.readOnlyBanner ? PA.readOnlyBanner() : null;
-    main.replaceChildren(...[PA.pwa ? PA.pwa.updateBanner() : null, banner(), readOnly, install, view].filter(Boolean));
+    const demo = PA.store.demo
+      ? h('div', { class: 'banner demo', role: 'status' }, h('strong', { text: 'DEMO DATA' }),
+        h('span', { text: 'Invented names and figures for trying things out. Changes stay in the demo folder; your real data is not used.' }))
+      : (PA.demo ? PA.demo.banner() : null);
+    main.replaceChildren(...[demo, PA.pwa ? PA.pwa.updateBanner() : null, banner(), readOnly, install, view].filter(Boolean));
     document.title = (TITLES[page] || page) + ' · ' + desk.title;
     drawNav();
     drawStatus();
@@ -208,7 +212,7 @@
     PA.store.onChange = drawStatus;
     return PA.store.load().then(async () => {
       drawTheme();
-      if (PA.sync && PA.store.mode !== 'error') {
+      if (PA.sync && PA.store.mode !== 'error' && !PA.store.demo) { // never sync demo data
         PA.sync.onChange = () => { drawStatus(); if (currentPage() === 'settings') PA.render(); };
         try { await PA.sync.init(); } catch (e) { console.warn('Sync not started:', e); }
       }

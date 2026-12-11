@@ -58,12 +58,12 @@
     const root = h('div', { class: 'page' },
       PA.pageHead('Loan', (L.lender ? L.lender + (L.ref ? ' · …' + L.ref : '') + ' · ' : '') + 'Figures here are estimates. The lender’s statement is the one that counts.',
         lenderLinks.map((l) => U.linkButton(l)),
-        h('button', { class: 'btn', type: 'button', onclick: openLoan }, 'Loan details')));
+        h('button', { 'data-edit': '', class: 'btn', type: 'button', onclick: openLoan }, 'Loan details')));
 
     if (!L.sanctioned && !paidOut) {
       root.append(PA.card('No loan yet',
         h('p', { class: 'muted', text: 'Enter the sanction letter details. Each pay-out by the bank to the builder is added on the Payments page with “Paid from: Home loan”.' }),
-        h('div', { class: 'row' }, h('button', { class: 'btn primary', type: 'button', onclick: openLoan }, 'Enter loan details'))));
+        h('div', { class: 'row' }, h('button', { 'data-edit': '', class: 'btn primary', type: 'button', onclick: openLoan }, 'Enter loan details'))));
       return root;
     }
 
@@ -200,7 +200,7 @@
                 h('td', { class: 'num', 'data-label': 'Paid out so far', text: M(run) }));
             }))))
         : h('p', { class: 'muted', text: 'No pay-outs yet.' }),
-      h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', onclick: () => U.openPayment(null, { from: 'loan', mode: 'loan' }) }, '+ Add a pay-out')));
+      h('div', { class: 'row' }, h('button', { 'data-edit': '', class: 'btn', type: 'button', onclick: () => U.openPayment(null, { from: 'loan', mode: 'loan' }) }, '+ Add a pay-out')));
   }
 
   // ---------- what if ----------

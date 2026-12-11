@@ -81,7 +81,11 @@
             await call('POST', '/git/refs', { ref: 'refs/heads/desk-write-check', sha: '0'.repeat(40) });
           } catch (e) {
             if (e.kind === 'offline') throw e;
-            canWrite = e.status === 422;
+            // 422 = the commit is invalid, so writing was allowed; 403/404 = the token may not
+            // write. 409 = the repository is empty (GitHub refuses every git call on it), so
+            // the probe says nothing: keep the account's answer. A read-only token still
+            // fails on its first write, and it cannot join an empty repository anyway.
+            if (e.status !== 409) canWrite = e.status === 422;
           }
         }
         return { canWrite, sizeKb: r.size || 0, private: !!r.private, defaultBranch: r.default_branch };

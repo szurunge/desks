@@ -9,13 +9,13 @@
   const openDemand = (id) => { PA.ui.openDemand = id; PA.ui.tabs.cost = 'schedule'; PA.go('cost'); PA.render(); };
   PA.pui.openPaymentPage = openPayment;
   PA.pui.openDemandPage = openDemand;
-  const fab = () => h('button', { class: 'fab', type: 'button', 'aria-label': 'Add payment', onclick: () => U.openPayment(null) }, '+');
+  const fab = () => h('button', { 'data-edit': '', class: 'fab', type: 'button', 'aria-label': 'Add payment', onclick: () => U.openPayment(null) }, '+');
 
   // ---------- Cost & schedule ----------
   V.cost = function () {
     return h('div', { class: 'page' },
       PA.pageHead('Cost & schedule', 'What the home costs, what the builder has asked for, and what is coming.',
-        h('button', { class: 'btn', type: 'button', onclick: () => U.openDemand(null) }, '+ Add demand')),
+        h('button', { 'data-edit': '', class: 'btn', type: 'button', onclick: () => U.openDemand(null) }, '+ Add demand')),
       PA.tabs('cost', [
         { id: 'schedule', label: 'Payment schedule', render: scheduleTab },
         { id: 'sheet', label: 'Cost sheet', render: sheetTab },
@@ -36,7 +36,7 @@
     if (!d.demands.length) {
       out.push(PA.card('Builder’s payment schedule',
         h('p', { class: 'muted', text: 'Add one line per stage of the schedule in your agreement (for example: booking 10%, plinth 10%, each slab 5%). The percent fills the amount from the agreement value.' }),
-        h('div', { class: 'row' }, h('button', { class: 'btn primary', type: 'button', onclick: () => U.openDemand(null) }, '+ Add demand'))));
+        h('div', { class: 'row' }, h('button', { 'data-edit': '', class: 'btn primary', type: 'button', onclick: () => U.openDemand(null) }, '+ Add demand'))));
       return h('div', null, out);
     }
     const rows = d.demands.map((dm) => ({ dm, st: C.demandStatus(d, dm) }));
@@ -70,8 +70,8 @@
     return h('section', { class: 'card detail' },
       h('div', { class: 'card-head' }, h('h2', null, dm.name, U.statusChip(st)),
         h('div', { class: 'row' },
-          h('button', { class: 'btn small', type: 'button', onclick: () => U.openDemand(dm) }, 'Edit'),
-          st.short ? h('button', { class: 'btn small primary', type: 'button', onclick: () => U.openPayment(null, { target: 'd:' + dm.id, amount: Math.max(0, st.short - (C.tdsApplies(d) === false ? 0 : C.tdsSuggest(d, { demandId: dm.id }).amount)) }) }, 'Add payment for it') : null,
+          h('button', { 'data-edit': '', class: 'btn small', type: 'button', onclick: () => U.openDemand(dm) }, 'Edit'),
+          st.short ? h('button', { 'data-edit': '', class: 'btn small primary', type: 'button', onclick: () => U.openPayment(null, { target: 'd:' + dm.id, amount: Math.max(0, st.short - (C.tdsApplies(d) === false ? 0 : C.tdsSuggest(d, { demandId: dm.id }).amount)) }) }, 'Add payment for it') : null,
           h('button', { class: 'btn-x', type: 'button', 'aria-label': 'Close', onclick: () => { PA.ui.openDemand = null; PA.render(); } }, '×'))),
       U.kv([
         ['Due', M(st.due) + ' (' + M(dm.amount) + ' + GST ' + M(dm.gst) + ')'],
@@ -125,7 +125,7 @@
           id: 'heads', noun: 'cost head', rows: d.costHeads, fields: U.headFields(),
           defaults: { kind: 'other', payee: 'builder' },
           empty: 'No cost heads yet. Add the usual list and fill in the amounts from your cost sheet.',
-          extra: d.costHeads.length || d.meta.starter.costHeads ? null : h('button', { class: 'btn', type: 'button', onclick: () => PA.pui.addStarter('costHeads') }, 'Add the usual cost heads'),
+          extra: d.costHeads.length || d.meta.starter.costHeads ? null : h('button', { 'data-edit': '', class: 'btn', type: 'button', onclick: () => PA.pui.addStarter('costHeads') }, 'Add the usual cost heads'),
           columns: [
             { label: 'Head', key: 'name' },
             { label: 'Paid to', get: (x) => PA.optLabel(O.payee, x.payee).replace(/ \(.*\)/, '') },
@@ -177,7 +177,7 @@
     const split = C.fundingSplit(d);
     const root = h('div', { class: 'page' },
       PA.pageHead('Payments', 'Every payment: who paid, to whom, for what, receipts and TDS.',
-        h('button', { class: 'btn primary', type: 'button', onclick: () => U.openPayment(null) }, '+ Add payment')));
+        h('button', { 'data-edit': '', class: 'btn primary', type: 'button', onclick: () => U.openPayment(null) }, '+ Add payment')));
     if (open) root.append(paymentDetail(d, open));
     if (!rows.length) {
       root.append(PA.card('No payments yet',
@@ -222,7 +222,7 @@
       h('div', { class: 'card-head' },
         h('h2', { text: M(p.amount) + ' on ' + PA.fmtDate(p.date) }),
         h('div', { class: 'row' },
-          h('button', { class: 'btn small', type: 'button', onclick: () => U.openPayment(p) }, 'Edit'),
+          h('button', { 'data-edit': '', class: 'btn small', type: 'button', onclick: () => U.openPayment(p) }, 'Edit'),
           h('button', { class: 'btn-x', type: 'button', 'aria-label': 'Close', onclick: () => { PA.ui.openPayment = null; PA.render(); } }, '×'))),
       U.kv([
         ['From', C.payerName(d, p)], ['To', PA.optLabel(O.payee, p.payee)], ['How', PA.optLabel(O.mode, p.mode)],
@@ -233,15 +233,15 @@
       h('h3', { text: 'For (' + M(linked) + ' of ' + M(p.amount) + ' linked)' }),
       h('div', { class: 'sub-list' }, (p.allocations || []).map((a) => h('div', null,
         a.demandId ? h('button', { class: 'btn-link', type: 'button', onclick: () => openDemand(a.demandId) }, U.targetName(d, a)) : h('span', { text: U.targetName(d, a) }),
-        h('span', { class: 'row' }, h('span', { text: M(a.amount) }), h('button', { class: 'btn-link', type: 'button', onclick: () => U.openAllocation(p, a) }, 'Edit'))))),
-      h('div', { class: 'row' }, h('button', { class: 'btn small', type: 'button', onclick: () => U.openAllocation(p, null) }, '+ Link to a demand or cost head')),
+        h('span', { class: 'row' }, h('span', { text: M(a.amount) }), h('button', { 'data-edit': '', class: 'btn-link', type: 'button', onclick: () => U.openAllocation(p, a) }, 'Edit'))))),
+      h('div', { class: 'row' }, h('button', { 'data-edit': '', class: 'btn small', type: 'button', onclick: () => U.openAllocation(p, null) }, '+ Link to a demand or cost head')),
       h('h3', { text: 'Receipts' }),
       (p.receipts || []).length
         ? h('div', { class: 'sub-list' }, p.receipts.map((r) => h('div', null,
             h('span', { text: (r.no || 'No number') + ' · ' + PA.fmtDate(r.date) + ' · ' + M(r.amount) }),
-            h('span', { class: 'row' }, U.fileCount(r.files), h('button', { class: 'btn-link', type: 'button', onclick: () => U.openReceipt(p, r) }, 'Edit')))))
+            h('span', { class: 'row' }, U.fileCount(r.files), h('button', { 'data-edit': '', class: 'btn-link', type: 'button', onclick: () => U.openReceipt(p, r) }, 'Edit')))))
         : null,
-      h('div', { class: 'row' }, h('button', { class: 'btn small', type: 'button', onclick: () => U.openReceipt(p, null) }, '+ Add receipt')),
+      h('div', { class: 'row' }, h('button', { 'data-edit': '', class: 'btn small', type: 'button', onclick: () => U.openReceipt(p, null) }, '+ Add receipt')),
       h('h3', { text: 'TDS' }),
       tds.length
         ? h('div', { class: 'sub-list' }, tds.map((t) => {
@@ -250,12 +250,12 @@
             return h('div', null,
               h('span', { text: M(t.amount) + (ow ? ' · ' + ow.name : '') + (t.depositedOn ? ' · deposited ' + PA.fmtDate(t.depositedOn) : '') }),
               h('span', { class: 'row' }, tp.length ? PA.chip(tp[0].status, PA.pcalc.PROBLEM_LABEL[tp[0].kind]) : PA.chip('good', 'Done'),
-                h('button', { class: 'btn-link', type: 'button', onclick: () => U.openTds(t) }, 'Edit')));
+                h('button', { 'data-edit': '', class: 'btn-link', type: 'button', onclick: () => U.openTds(t) }, 'Edit')));
           }))
         : null,
       h('div', { class: 'row' },
-        h('button', { class: 'btn small', type: 'button', onclick: () => U.tdsHelper(p) }, '+ Add TDS'),
-        p.payee === 'builder' && !tds.length ? h('button', { class: 'btn-link', type: 'button', onclick: () => U.dismissTds(p) }, p.tdsDismissed ? 'Change “no TDS” reason' : 'TDS does not apply to this payment') : null));
+        h('button', { 'data-edit': '', class: 'btn small', type: 'button', onclick: () => U.tdsHelper(p) }, '+ Add TDS'),
+        p.payee === 'builder' && !tds.length ? h('button', { 'data-edit': '', class: 'btn-link', type: 'button', onclick: () => U.dismissTds(p) }, p.tdsDismissed ? 'Change “no TDS” reason' : 'TDS does not apply to this payment') : null));
   }
 
   // ---------- Matching ----------

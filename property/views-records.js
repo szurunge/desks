@@ -73,7 +73,7 @@
   function homeCard(d) {
     const x = d.home;
     const tdsLine = C.tdsApplies(d);
-    return PA.cardWith('Home details', h('button', { class: 'btn small', type: 'button', onclick: openHome }, 'Edit'),
+    return PA.cardWith('Home details', h('button', { 'data-edit': '', class: 'btn small', type: 'button', onclick: openHome }, 'Edit'),
       U.kv([
         ['Home', [x.name, x.project, x.tower && 'Tower ' + x.tower, x.unit && 'Flat ' + x.unit].filter(Boolean).join(' · ')],
         ['Builder', [x.builder, x.builderEntity].filter(Boolean).join(' · ')],
@@ -142,7 +142,7 @@
         x.formNames = { tdsReturn: v.tdsReturn || 'Form 141', tdsCertificate: v.tdsCertificate || 'Form 132' };
       }),
     });
-    return PA.cardWith('Rules and numbers', h('button', { class: 'btn small', type: 'button', onclick: open }, 'Edit'),
+    return PA.cardWith('Rules and numbers', h('button', { 'data-edit': '', class: 'btn small', type: 'button', onclick: open }, 'Edit'),
       U.kv([
         ['Demand due', s.demandDueDays + ' days after it is raised'],
         ['TDS', s.tdsRatePct + '% of the ' + (s.tdsBase === 'inclGst' ? 'amount with GST' : 'amount without GST') + ', when the agreement or stamp-duty value is ' + M(s.tdsThreshold) + ' or more'],
@@ -160,21 +160,48 @@
       PA.note('Common lists to start from. Each is added once and is fully editable.'),
       h('div', { class: 'row' }, keys.map((k) => d.meta.starter[k] || (k === 'costHeads' && d.costHeads.length) || (k === 'stages' && d.stages.length)
         ? PA.chip('good', STARTERS[k].label + ' added')
-        : h('button', { class: 'btn', type: 'button', onclick: () => U.addStarter(k) }, '+ ' + STARTERS[k].label))));
+        : h('button', { 'data-edit': '', class: 'btn', type: 'button', onclick: () => U.addStarter(k) }, '+ ' + STARTERS[k].label))));
+  }
+
+  // ---------- Sharing with family ----------
+  function shareCard() {
+    const s = PA.sync;
+    const owner = s && s.state !== 'off' && s.role === 'owner';
+    return PA.card('Share with family (view only)',
+      h('p', { text: 'Everything in Property Desk is visible to family you share it with. There is no hidden part: keep anything private in Life Desk.' }),
+      h('ol', { class: 'howto' },
+        h('li', { text: 'Turn on sync below (once), so this desk has a private repository.' }),
+        h('li', { text: 'On GitHub, make a second token for the same repository with “Contents: Read-only” (see docs/setup-sync.md).' }),
+        h('li', { text: 'Press “Invite code” below and paste that read-only token. Send the code to your father; tell him the passphrase in person or on a call, never in the same message.' }),
+        h('li', { text: 'He follows docs/dad-iphone.md: add the app to the iPhone home screen, then “Join with invite code” inside that app.' })),
+      h('div', { class: 'row' },
+        h('button', { class: 'btn', type: 'button', onclick: () => U.previewDad(true) }, 'Preview as Dad'),
+        owner ? null : h('span', { class: 'muted small', text: 'Sync is not on yet on this device.' })),
+      PA.note('To take access away: delete the read-only token on GitHub. His app keeps what it already has but gets nothing new.'));
+  }
+
+  // On a view-only device (or in preview): sync status, download all, text size. Nothing to edit.
+  function deviceView() {
+    return h('div', { class: 'page' },
+      PA.pageHead('This device', 'Family view: you can look at everything, changes are made on the owner’s phone.'),
+      PA.ui.previewDad ? PA.note('In preview, this page shows what your father sees here. Stop the preview to get your settings back.') : null,
+      PA.syncCard ? PA.syncCard() : null,
+      PA.card('Reading comfort',
+        h('p', { text: 'Text size: use “Text size” at the bottom of the menu (normal, large, larger).' }),
+        h('p', { class: 'muted small', text: 'Files open on tap and are kept on this phone for offline use. “Download all files” in the card above saves every one now.' })));
   }
 
   // ---------- Sharing & settings ----------
   V.settings = function () {
+    if (PA.readOnly) return deviceView();
     const d = U.d();
     return h('div', { class: 'page' },
-      PA.pageHead('Sharing & settings', 'Home details, owners, payers, rules, and your data.'),
+      PA.pageHead('Sharing & settings', 'Home details, owners, payers, rules, family sharing and your data.'),
       homeCard(d),
       h('div', { class: 'grid cols-2' }, ownersCard(d), payersCard(d)),
       rulesCard(d),
       starterCard(d),
-      PA.card('Family view',
-        h('p', { text: 'Everything in Property Desk will be visible to family members you share it with (read-only). Keep anything private in Life Desk.' }),
-        PA.note('A view-only invite for family comes in a later step.')),
+      shareCard(),
       PA.syncCard ? PA.syncCard() : null,
       PA.dataCard());
   };

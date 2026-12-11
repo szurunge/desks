@@ -16,7 +16,7 @@
   const query = (key) => String(PA.ui['q:' + key] || '').trim().toLowerCase();
 
   const starterButton = (d, key, label) => (d.meta.starter[key] || PA.readOnly ? null
-    : h('button', { class: 'btn', type: 'button', onclick: () => U.addStarter(key) }, label));
+    : h('button', { 'data-edit': '', class: 'btn', type: 'button', onclick: () => U.addStarter(key) }, label));
 
   // ---------- Documents ----------
   // A document may point at the payment or demand it belongs to.
@@ -83,7 +83,7 @@
     });
   }
   function docTable(d, fields, q) {
-    const add = PA.readOnly ? null : h('button', { class: 'btn', type: 'button', onclick: () => editDoc(d, fields, null) }, '+ Add document');
+    const add = PA.readOnly ? null : h('button', { 'data-edit': '', class: 'btn', type: 'button', onclick: () => editDoc(d, fields, null) }, '+ Add document');
     if (!d.docs.length) {
       return h('div', { class: 'empty' }, h('p', { text: 'No documents yet. Start from the checklist of usual papers, or add your own.' }),
         h('div', { class: 'row' }, add, starterButton(d, 'docs', 'Add the usual documents')));
@@ -130,11 +130,11 @@
                 h('a', { href: PA.safeUrl(l.url), target: '_blank', rel: 'noopener noreferrer', text: l.title }),
                 h('span', { class: 'muted small', text: (l.note ? l.note + ' · ' : '') + PA.safeUrl(l.url).replace(/^https?:\/\//, '').replace(/\/$/, '') })),
               l.checkedOn ? h('span', { class: 'muted small', title: 'You opened it and it worked', text: 'Checked ' + PA.fmtDate(l.checkedOn) })
-                : PA.readOnly ? null : h('button', { class: 'btn small', type: 'button', title: 'Open the link first, then mark it as working', onclick: () => PA.update(() => { l.checkedOn = PA.today(); }) }, 'Works'),
+                : PA.readOnly ? null : h('button', { 'data-edit': '', class: 'btn small', type: 'button', title: 'Open the link first, then mark it as working', onclick: () => PA.update(() => { l.checkedOn = PA.today(); }) }, 'Works'),
               PA.readOnly ? null : h('button', { class: 'btn-link', type: 'button', onclick: () => editLink(l) }, 'Edit'))))) : null;
         })) : h('p', { class: 'muted', text: 'No links yet.' }),
         h('div', { class: 'row' },
-          PA.readOnly ? null : h('button', { class: 'btn', type: 'button', onclick: () => editLink(null) }, '+ Add link'),
+          PA.readOnly ? null : h('button', { 'data-edit': '', class: 'btn', type: 'button', onclick: () => editLink(null) }, '+ Add link'),
           starterButton(d, 'links', 'Add the Maharashtra portal links')),
         PA.note('Links checked on 11 Dec 2026. Government sites move pages: if one breaks, search the site’s home page and update the link here.')),
       PA.card('People',
@@ -208,7 +208,7 @@
       PA.card('To do',
         open.length ? h('ul', { class: 'list tasks' }, open.map(row)) : h('p', { class: 'muted', text: 'Nothing open.' }),
         h('div', { class: 'row' },
-          PA.readOnly ? null : h('button', { class: 'btn', type: 'button', onclick: () => editTask(null) }, '+ Add task'),
+          PA.readOnly ? null : h('button', { 'data-edit': '', class: 'btn', type: 'button', onclick: () => editTask(null) }, '+ Add task'),
           starterButton(d, 'tasks', 'Add the starter tasks'))),
       done.length ? PA.card('Done', h('ul', { class: 'list tasks' }, done.slice(0, 20).map(row))) : null);
   }
@@ -254,7 +254,7 @@
 
   function notesTab(d) {
     const notes = d.notes.slice().sort((a, b) => (!!b.pinned - !!a.pinned) || (String(a.updated) < String(b.updated) ? 1 : -1));
-    const add = PA.readOnly ? null : h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', onclick: () => editNote(null) }, '+ New note'));
+    const add = PA.readOnly ? null : h('div', { class: 'row' }, h('button', { 'data-edit': '', class: 'btn', type: 'button', onclick: () => editNote(null) }, '+ New note'));
     if (!notes.length) return PA.card('Notes', h('p', { class: 'muted', text: 'Decisions, questions for the builder, what the CA or lawyer said.' }), add);
     return h('div', null, add, h('div', { class: 'grid cols-3' }, notes.map((n) => h('section', { class: 'card note-card' },
       h('div', { class: 'card-head' }, h('h3', null, n.title, n.pinned ? ' ' : null, n.pinned ? h('span', { class: 'tag', text: 'pinned' }) : null),

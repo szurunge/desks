@@ -319,6 +319,7 @@
 
   // First device: a new vault in an empty repository.
   S.create = async function ({ repo, token, passphrase }) {
+    if (PA.demo) PA.demo.checkRepo(repo);
     const problem = PA.passphraseProblem ? PA.passphraseProblem(passphrase) : null;
     if (problem) throw new Error(problem);
     const { cfg, store, info, list } = await connect(repo, token);
@@ -332,6 +333,7 @@
 
   // Another device: same repository, same passphrase. A read-only token makes a viewer.
   S.join = async function ({ repo, token, passphrase }) {
+    if (PA.demo) PA.demo.checkRepo(repo);
     const { cfg, store, info, list } = await connect(repo, token);
     const v = list.find((x) => x.path === 'vault.json');
     if (!v) throw new Error('No vault in this repository yet. Create it on the first device.');
