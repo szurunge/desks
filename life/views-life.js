@@ -82,11 +82,132 @@
     });
   }
 
+  // ---------- Hospital day (A7.3) ----------
+  // Everything needed at admission on one screen: contacts, health cover, and the papers
+  // (reports, prescriptions, policy) with their files. Files open offline once they are
+  // on this device; "Keep all on this device" fetches any that came from another device.
+  PA.hospitalDay = function () {
+    const d = PA.store.data, b = d.baby;
+    const p = C.pregnancy(d);
+    const health = d.policies.filter((x) => x.type === 'health');
+    const papers = C.hospitalPapers(d);
+    const ids = Array.from(new Set(papers.flatMap((x) => x.files)));
+    const status = h('p', { class: 'field-hint', role: 'status' });
+    const keepAll = async () => {
+      let ok = 0, missing = 0;
+      for (const id of ids) {
+        status.textContent = 'Checking ' + (ok + missing + 1) + ' of ' + ids.length + '…';
+        if (await PA.files.blob(id)) ok++; else missing++;
+      }
+      status.textContent = missing ? ok + ' files are on this device; ' + missing + ' could not be fetched. Try again while online.' : 'All ' + ok + ' files are on this device and open offline.';
+    };
+    const line = (label, value) => (value ? h('div', null, h('div', { class: 'small muted', text: label }), h('div', { class: 'pre', text: value })) : null);
+    const dlg = h('dialog', { class: 'modal hospital-day', 'aria-label': 'Hospital day' },
+      h('form', { onsubmit: (e) => { e.preventDefault(); dlg.close(); } },
+        h('h2', { text: 'Hospital day' }),
+        p && !p.born ? h('p', { class: 'muted', text: 'Week ' + p.week + ' + ' + p.day + ' days · due ' + PA.fmtDate(p.due) }) : null,
+        h('section', null, h('h3', { text: 'Who and where' }),
+          line('Hospital', b.hospital), line('Doctor', b.doctor), line('Emergency contacts', b.emergency),
+          !b.hospital && !b.doctor && !b.emergency ? h('p', { class: 'muted', text: 'Add the hospital, doctor and emergency contacts with “Edit details” on the Baby page.' }) : null),
+        h('section', null, h('h3', { text: 'Health cover' }),
+          health.length ? health.map((x) => h('div', { class: 'list-row' },
+            h('span', { class: 'list-main' },
+              h('span', { class: 'list-title', text: (x.insurer || 'Health policy') + (x.ref ? ' · policy …' + x.ref : '') }),
+              h('span', { class: 'muted', text: [x.covers, num(x.cover) ? 'cover ' + PA.money(x.cover) : null, x.notes].filter(Boolean).join(' · ') })),
+            PA.files.chips(x.files)))
+            : h('p', { class: 'muted', text: 'No health policy listed. Add it on the Insurance page, with the policy PDF.' })),
+        h('section', null, h('h3', { text: 'Papers' }),
+          papers.length ? h('div', { class: 'list' }, papers.map((x) => h('div', { class: 'list-row' },
+            h('span', { class: 'list-main' }, h('span', { class: 'list-title', text: x.title }), h('span', { class: 'muted', text: x.sub })),
+            PA.files.chips(x.files))))
+            : h('p', { class: 'muted', text: 'No files yet. Attach reports and prescriptions to appointments, and medical papers on the Documents page.' }),
+          ids.length ? h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', onclick: keepAll }, 'Keep all ' + ids.length + ' files on this device')) : null,
+          status),
+        PA.note('Identity papers are not kept here; carry the originals, or show them from DigiLocker.'),
+        h('div', { class: 'form-foot' }, h('span', { class: 'spacer' }), h('button', { class: 'btn primary', type: 'submit' }, 'Close'))));
+    dlg.addEventListener('close', () => dlg.remove());
+    document.body.append(dlg);
+    dlg.showModal();
+  };
+
+  // ---------- after the birth (A7.5) ----------
+  // Growth log and vaccination card. Dates come from the paediatrician's card; the desk
+  // does not suggest a schedule or judge the growth figures.
+  function afterBirthCards(d) {
+    const b = d.baby;
+    const log = b.growth.slice().sort((x, y) => (x.date < y.date ? -1 : 1));
+    const chart = (key, name, unit, slot) => {
+      const pts = log.filter((g) => num(g[key]) > 0).map((g) => ({ t: g.date, y: num(g[key]) }));
+      return pts.length >= 2
+        ? PA.lineChart({ label: name + ' by date', series: [{ name, color: 'var(--series-' + slot + ')', points: pts }],
+            yFmt: (v) => PA.fix(v, 1) + ' ' + unit, xFmt: (t) => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) })
+        : null;
+    };
+    const charts = [chart('weightKg', 'Weight', 'kg', 1), chart('heightCm', 'Length', 'cm', 2)].filter(Boolean);
+    const growth = PA.card('Growth log',
+      charts.length ? h('div', { class: 'grid cols-2' }, charts) : h('p', { class: 'muted', text: 'The charts appear after two entries. Copy the figures from each check-up.' }),
+      PA.crud({
+        id: 'growth', noun: 'measurement', rows: b.growth, limit: 6,
+        sort: (x, y) => (x.date < y.date ? 1 : -1),
+        empty: 'No measurements yet.',
+        defaults: () => ({ date: PA.today() }),
+        columns: [
+          { label: 'Date', get: (r) => PA.fmtDate(r.date) },
+          { label: 'Weight', num: true, get: (r) => (num(r.weightKg) ? PA.fix(r.weightKg, 2) + ' kg' : null) },
+          { label: 'Length', num: true, get: (r) => (num(r.heightCm) ? PA.fix(r.heightCm, 1) + ' cm' : null) },
+          { label: 'Head', num: true, get: (r) => (num(r.headCm) ? PA.fix(r.headCm, 1) + ' cm' : null) },
+          { label: 'Note', get: (r) => r.note },
+        ],
+        fields: [
+          { key: 'date', label: 'Date', type: 'date', required: true },
+          { key: 'weightKg', label: 'Weight (kg)', type: 'number', min: 0, step: 0.01 },
+          { key: 'heightCm', label: 'Length (cm)', type: 'number', min: 0, step: 0.1 },
+          { key: 'headCm', label: 'Head (cm)', type: 'number', min: 0, step: 0.1 },
+          { key: 'note', label: 'Note', full: true, placeholder: 'What the doctor said' },
+        ],
+      }),
+      PA.note('A log, not an assessment. The paediatrician reads the growth chart.'));
+
+    const vacc = PA.card('Vaccination card',
+      PA.crud({
+        id: 'vaccines', noun: 'vaccine', rows: b.vaccines,
+        sort: (x, y) => (!!x.given - !!y.given) || (String(x.due) < String(y.due) ? -1 : 1),
+        rowClass: (r) => (r.given ? 'dim' : ''),
+        empty: 'Copy the vaccines and due dates from the card the paediatrician gives you.',
+        extra: C.vaccinesDue(d).length ? PA.calButton(['baby'], 'Add vaccine and paperwork dates to calendar', 'baby-dates.ics') : null,
+        columns: [
+          { label: 'Vaccine', get: (r) => r.name },
+          { label: 'Due', get: (r) => PA.fmtDate(r.due) },
+          { label: 'Given', get: (r) => (r.given ? PA.chip('good', PA.fmtDate(r.given)) : (r.due && PA.daysUntil(r.due) < 0 ? PA.chip('warning', 'Due date passed') : null)) },
+          { label: 'Note', get: (r) => r.note },
+        ],
+        fields: [
+          { key: 'name', label: 'Vaccine (as written on the card)', required: true, full: true },
+          { key: 'due', label: 'Due date (from the card)', type: 'date' },
+          { key: 'given', label: 'Date given', type: 'date' },
+          { key: 'note', label: 'Note', full: true, placeholder: 'Batch, clinic, reaction' },
+        ],
+      }),
+      PA.note('This desk does not suggest a vaccine schedule. Follow the paediatrician’s card.'));
+
+    const after = C.afterBirthDates(d);
+    const paper = PA.card('After-birth paperwork dates',
+      after.length
+        ? h('div', { class: 'list' }, after.map((x) => { const k = PA.daysUntil(x.date); return h('div', { class: 'list-row' },
+            h('span', { class: 'list-main' }, h('span', { class: 'list-title', text: x.text }), h('span', { class: 'muted', text: 'By ' + PA.fmtDate(x.date) })),
+            k < 0 ? PA.chip('critical', 'Overdue ' + -k + 'd') : k <= 7 ? PA.chip('warning', PA.relDays(k)) : h('span', { class: 'muted small', text: PA.relDays(k) })); }))
+        : h('p', { class: 'muted', text: 'All the after-birth paperwork is ticked.' }),
+      after.length ? h('div', { class: 'row' }, PA.calButton(['baby'], 'Add these dates to calendar', 'baby-dates.ics')) : null,
+      PA.note('Tick them in the “After birth” checklist below. Birth registration is due within 21 days in India; the other dates are reminders to check with the insurer, employer or bank.'));
+    return [h('div', { class: 'grid cols-2' }, growth, vacc), paper];
+  }
+
   V.baby = function () {
     const d = PA.store.data, b = d.baby;
     const p = C.pregnancy(d);
     const root = h('div', { class: 'page' },
       PA.pageHead('Baby & pregnancy', 'Dates, checklists, appointments and the baby budget in one place.',
+        h('button', { class: 'btn primary', type: 'button', onclick: () => PA.hospitalDay() }, 'Hospital day'),
         h('button', { class: 'btn', type: 'button', onclick: editBaby }, 'Edit details')));
 
     const est = sum(b.budget, (x) => x.est), actual = sum(b.budget, (x) => x.actual);
@@ -122,6 +243,8 @@
             h('span', { style: { flex: '12' }, text: 'Trimester 3 · weeks 28–40' })))));
     }
 
+    if (p && p.born) root.append(...afterBirthCards(d));
+
     // details + checklist
     const details = PA.cardWith('Key details', h('button', { class: 'btn-link', type: 'button', onclick: editBaby }, 'Edit'),
       h('dl', { class: 'kv' }, [['Hospital', b.hospital], ['Doctor', b.doctor], ['Emergency contacts', b.emergency]].map((r) =>
@@ -145,12 +268,14 @@
         sort: (x, y) => (!!x.done - !!y.done) || (String(x.date) < String(y.date) ? -1 : 1) * (x.done ? -1 : 1),
         rowClass: (r) => (r.done ? 'dim' : ''),
         empty: 'Add the next visit and scan dates the doctor gives you. They will show up in “Next 30 days”.',
+        extra: b.appointments.some((a) => !a.done && a.date >= PA.today()) ? PA.calButton(['appointment'], 'Add appointments to calendar', 'appointments.ics') : null,
         defaults: () => ({ date: PA.today(), type: 'visit' }),
         columns: [
           { label: 'Date', get: (r) => PA.fmtDate(r.date) },
           { label: 'What', get: (r) => r.title },
           { label: 'Type', get: (r) => PA.optLabel(O.apptType, r.type) },
           { label: 'Notes', get: (r) => r.notes },
+          { label: 'Reports', get: (r) => PA.files.chips(r.files) },
           { label: 'Status', get: (r) => { const k = PA.daysUntil(r.date); return r.done ? PA.chip('good', 'Done') : k < 0 ? PA.chip('critical', 'Date passed') : k <= 3 ? PA.chip('warning', PA.relDays(k)) : PA.relDays(k); } },
         ],
         fields: [
@@ -158,6 +283,7 @@
           { key: 'date', label: 'Date', type: 'date', required: true },
           { key: 'type', label: 'Type', type: 'select', options: O.apptType },
           { key: 'notes', label: 'Notes', type: 'textarea', hint: 'Questions to ask, what the doctor said, reports to carry.' },
+          { key: 'files', label: 'Reports, prescriptions, bills', type: 'files', kind: 'paper' },
           { key: 'done', label: 'Done', type: 'checkbox' },
         ],
       })));
@@ -386,6 +512,21 @@
   };
 
   // ---------- Planner ----------
+  // Reminders come from the phone's own calendar: this app sends no notifications.
+  const WEEKDAYS = [['0', 'Sunday'], ['1', 'Monday'], ['2', 'Tuesday'], ['3', 'Wednesday'], ['4', 'Thursday'], ['5', 'Friday'], ['6', 'Saturday']];
+  function calendarCard(d) {
+    const n = C.calendarEvents(d).length;
+    const day = h('select', { 'aria-label': 'Weekly review day', 'data-fid': 'review-day', disabled: !!PA.readOnly, value: String(d.settings.reviewDay || 0),
+      onchange: (e) => PA.update((dd) => { dd.settings.reviewDay = Number(e.target.value); }) },
+      WEEKDAYS.map((w) => h('option', { value: w[0] }, w[1])));
+    return PA.card('Reminders in your phone’s calendar',
+      h('p', { text: 'This app sends no notifications. Save the dates as a calendar file and open it with your calendar app: the calendar then reminds you at 9:00 the day before, even offline.' }),
+      h('div', { class: 'row' },
+        PA.calButton(null, 'Export all dates (' + n + ')', 'life-desk-dates.ics'),
+        h('label', { class: 'small muted row' }, 'Weekly review on ', day)),
+      PA.note('Covers premium dates, EMI days, appointments, the weekly and monthly reviews, and document expiry (a month before). Export again after you change dates; most calendar apps update the same events instead of adding copies.'));
+  }
+
   function reviewCard(d, kind, title, items) {
     const key = kind === 'weekly' ? C.weekKey() : PA.today().slice(0, 7);
     const all = d.reviews[kind];
@@ -423,7 +564,8 @@
             : h('p', { class: 'muted', text: 'Nothing with a date yet. Premium renewals, EMI days, appointments, document expiries and tasks with a due date collect here.' }))),
       h('div', { class: 'grid cols-2' },
         reviewCard(d, 'weekly', 'Weekly review (10 minutes)', PA.seed.weeklyReview),
-        reviewCard(d, 'monthly', 'Monthly money review (30 minutes)', PA.seed.monthlyReview)));
+        reviewCard(d, 'monthly', 'Monthly money review (30 minutes)', PA.seed.monthlyReview)),
+      calendarCard(d));
   };
 
   // ---------- Documents, links, notes ----------
@@ -432,7 +574,7 @@
       PA.crud({
         id: 'docs', noun: 'document', rows: d.documents,
         empty: 'An index of where things are kept, so either of you can find them in an emergency.',
-        extra: d.documents.length ? null : h('button', { class: 'btn primary', type: 'button',
+        extra: d.documents.length ? (d.documents.some((x) => x.expiry && x.expiry >= PA.today()) ? PA.calButton(['expiry'], 'Add expiry dates to calendar', 'document-expiry.ics') : null) : h('button', { class: 'btn primary', type: 'button',
           onclick: () => PA.update((dd) => PA.seed.documents.forEach((n) => dd.documents.push({ id: PA.uid(), name: n, cat: PA.docCatGuess(n), where: '', status: 'find', expiry: '', notes: '', files: [] }))) },
           'Use common list'),
         formNote: 'Write where the document is kept. Do not type ID numbers, passwords or PINs here.',
@@ -523,6 +665,7 @@
         { id: 'docs', label: 'Documents · ' + d.documents.length, render: () => docsTab(d) },
         { id: 'links', label: 'Links · ' + d.links.length, render: () => linksTab(d) },
         { id: 'notes', label: 'Notes · ' + d.notes.length, render: () => notesTab(d) },
+        { id: 'tax', label: 'Tax papers · ' + C.taxProgress(d, PA.ui.taxFy || C.fyOf(PA.today())).done + '/' + C.taxProgress(d, PA.ui.taxFy || C.fyOf(PA.today())).total, render: () => PA.taxTab(d) },
       ]));
   };
 

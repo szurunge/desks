@@ -184,8 +184,10 @@
   function deviceView() {
     return h('div', { class: 'page' },
       PA.pageHead('This device', 'Family view: you can look at everything, changes are made on the owner’s phone.'),
-      PA.ui.previewDad ? PA.note('In preview, this page shows what your father sees here. Stop the preview to get your settings back.') : null,
-      PA.syncCard ? PA.syncCard() : null,
+      // In preview the owner's own sync card would show owner buttons Dad does not have.
+      PA.ui.previewDad
+        ? PA.card('Sync between devices', h('p', { class: 'muted', text: 'Here your father sees when his copy was last updated, “Sync now” and “Download all files”. Stop the preview to get your settings back.' }))
+        : (PA.syncCard ? PA.syncCard() : null),
       PA.card('Reading comfort',
         h('p', { text: 'Text size: use “Text size” at the bottom of the menu (normal, large, larger).' }),
         h('p', { class: 'muted small', text: 'Files open on tap and are kept on this phone for offline use. “Download all files” in the card above saves every one now.' })));

@@ -319,6 +319,7 @@
         note: o.formNote,
         fields: o.fields,
         values: row || defaults || {},
+        validate: o.validate,
         onSubmit: (vals) => PA.update(() => {
           if (row) Object.assign(row, vals);
           else rows.push(Object.assign({ id: PA.uid() }, vals));

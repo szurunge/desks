@@ -10,13 +10,13 @@
     meta: { createdAt: PA.today(), setupDone: false },
     profile: { name: '', partnerName: '', dob: '', city: '', income: null, partnerIncome: null, otherIncome: null, monthlyExpenses: null },
     // Common rules of thumb used as starting points. All editable in Settings.
-    settings: { currency: 'INR', efMonths: 6, termMultiple: 10, healthTarget: null, savingsTarget: 20, emiLimit: 40, highRate: 12, inflation: 6, expectedReturn: 8 },
-    budget: [], transactions: [],
+    settings: { currency: 'INR', efMonths: 6, termMultiple: 10, healthTarget: null, savingsTarget: 20, emiLimit: 40, highRate: 12, inflation: 6, expectedReturn: 8, reviewDay: 0 },
+    budget: [], transactions: [], recurring: [],
     assets: [], snapshots: [], loans: [], policies: [], goals: [],
     baby: {
       dueDate: '', lmp: '', birthDate: '', hospital: '', doctor: '', emergency: '',
       checks: {}, custom: [], bag: {}, bagCustom: [], maternity: {},
-      appointments: [], budget: [], names: '', careNotes: '',
+      appointments: [], budget: [], names: '', careNotes: '', growth: [], vaccines: [],
     },
     health: { heightCm: null, age: null, sex: 'male', activity: 'light', goal: 'maintain', targetWeight: null, log: [], workoutPlan: {}, workouts: [], meals: {}, grocery: [] },
     habits: [], habitLog: {},
@@ -24,6 +24,8 @@
     roadmap: {},
     documents: [], links: [], notes: [],
     growth: { credit: [], goals: [] },
+    family: { contacts: [], originals: '', will: 'none', willWhere: '', notes: '' },
+    taxYears: [], taxItems: [],
   });
 
   // ---------- option lists ----------
@@ -45,6 +47,7 @@
   O.bodyGoal = [['lose', 'Lose weight'], ['maintain', 'Maintain'], ['gain', 'Gain weight']];
   O.growthKind = [['skill', 'Skill'], ['cert', 'Certification'], ['role', 'Role / promotion'], ['income', 'Income'], ['side', 'Side project'], ['profile', 'Resume / profile']];
   O.progress = [['todo', 'Not started'], ['doing', 'In progress'], ['done', 'Done']];
+  O.will = [['none', 'No will yet'], ['drafting', 'Being written'], ['done', 'Signed'], ['registered', 'Signed and registered']];
   O.currency = [['INR', 'INR ₹'], ['USD', 'USD $'], ['EUR', 'EUR €'], ['GBP', 'GBP £'], ['AED', 'AED'], ['SGD', 'SGD'], ['AUD', 'AUD'], ['CAD', 'CAD']];
 
   // ---------- schema upgrades ----------
@@ -171,6 +174,18 @@
       it('a-mother', 'Book the mother’s postnatal check-up'),
       it('a-rest', 'Share night duties and plan rest for both of you'),
     ] },
+  ];
+  // Tax papers (A7.8): what people usually collect for the employer and the return. A
+  // record-keeping list only; it says nothing about which regime or deduction to use.
+  S.taxPapers = [
+    ['salary', 'Salary certificate (Form 16) and salary slips'],
+    ['interest', 'Interest certificates: savings, fixed deposits, recurring deposits'],
+    ['premium', 'Insurance premium receipts'],
+    ['rent', 'Rent receipts and the landlord’s details'],
+    ['donation', 'Donation receipts'],
+    ['homeloan', 'Home loan interest and principal certificate'],
+    ['invest', 'Investment proofs and statements (funds, PPF, NPS, shares)'],
+    ['form26as', 'Annual statement from the tax portal (26AS / AIS)'],
   ];
   S.hospitalBag = [
     { title: 'For the mother', items: [

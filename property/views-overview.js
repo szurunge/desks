@@ -27,9 +27,13 @@
   // From the sync log of this device: changes that arrived since the previous visit.
   function whatsNew() {
     if (!PA.sync || !PA.sync.changes) return null;
-    const st = PA.ui.whatsNew = PA.ui.whatsNew || { loading: false, list: null };
+    const st = PA.ui.whatsNew = PA.ui.whatsNew || { loading: false, list: null, syncedAt: null };
+    // Read the log again after each sync, so a change that arrives while the app is open shows.
+    const syncedAt = PA.sync.lastSync || null;
+    if (st.list && st.syncedAt !== syncedAt) st.list = null;
     if (!st.list && !st.loading) {
       st.loading = true;
+      st.syncedAt = syncedAt;
       PA.sync.changes().then((all) => { st.list = all || []; }, () => { st.list = []; })
         .finally(() => { st.loading = false; PA.render(); });
       return null;

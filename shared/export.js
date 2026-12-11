@@ -1,5 +1,5 @@
 // Files that leave the app: ZIP (store-only, hand-written), saving / sharing a file.
-// PA.csv and PA.ics come here later (platform.md 8).
+// Calendar files (PA.ics) and CSV tables (PA.csv), platform.md 8.
 (function () {
   'use strict';
   const PA = window.PA;
@@ -116,6 +116,55 @@
   }
 
   PA.zip = { zip, unzip, crc32, concat };
+
+  // ---------- calendar file (.ics) ----------
+  // events: [{ date: 'YYYY-MM-DD', title, note?, id?, kind?, repeat?: 'monthly'|'weekly'|'yearly' }]
+  // -> all-day events with a reminder at 9:00 the day before. The phone's calendar app gives
+  // the real reminders, offline; this app sends no notifications. The same record keeps the
+  // same UID, so importing again updates an event instead of adding a copy (in most apps).
+  const icsEsc = (x) => String(x == null ? '' : x).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+  const icsFold = (line) => {
+    const out = [];
+    let rest = line;
+    while (rest.length > 74) { out.push(rest.slice(0, 74)); rest = ' ' + rest.slice(74); }
+    out.push(rest);
+    return out.join('\r\n');
+  };
+  const icsDay = (iso) => String(iso).replace(/-/g, '');
+  const RRULE = { weekly: 'FREQ=WEEKLY', monthly: 'FREQ=MONTHLY', yearly: 'FREQ=YEARLY' };
+  PA.icsText = function (events, prodName) {
+    const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
+    const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Desks//' + icsEsc(prodName || 'Desk') + '//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH'];
+    (events || []).filter((e) => e && /^\d{4}-\d{2}-\d{2}$/.test(e.date || '')).forEach((e, i) => {
+      lines.push('BEGIN:VEVENT',
+        'UID:' + (e.repeat ? '' : icsDay(e.date) + '-') + String(e.id || i).replace(/[^A-Za-z0-9._-]/g, '') + '-' + String(e.kind || 'item').replace(/[^A-Za-z0-9._-]/g, '') + '@desks',
+        'DTSTAMP:' + stamp,
+        'DTSTART;VALUE=DATE:' + icsDay(e.date),
+        'DTEND;VALUE=DATE:' + icsDay(PA.addDays(e.date, 1)),
+        RRULE[e.repeat] ? 'RRULE:' + RRULE[e.repeat] : null,
+        icsFold('SUMMARY:' + icsEsc(e.title)),
+        e.note ? icsFold('DESCRIPTION:' + icsEsc(e.note)) : null,
+        'TRANSP:TRANSPARENT',
+        'BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:-PT15H', icsFold('DESCRIPTION:' + icsEsc(e.title)), 'END:VALARM',
+        'END:VEVENT');
+    });
+    lines.push('END:VCALENDAR');
+    return lines.filter((l) => l != null).join('\r\n') + '\r\n';
+  };
+  PA.ics = (events, filename) => PA.saveFile(new Blob([PA.icsText(events, PA.desk && PA.desk.title)], { type: 'text/calendar' }), filename || 'dates.ics');
+
+  // ---------- CSV ----------
+  // rows: objects; columns: [{ label, get(row) }] -> CSV text (Excel-friendly, BOM for ₹).
+  PA.csvText = function (rows, columns) {
+    const cell = (v) => {
+      let x = v == null ? '' : String(v);
+      if (/^[=+\-@\t\r]/.test(x) && !/^-?\d+(\.\d+)?$/.test(x)) x = "'" + x; // no formulas from typed text
+      return /[",\r\n]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x;
+    };
+    return '\ufeff' + [columns.map((c) => cell(c.label)).join(',')]
+      .concat((rows || []).map((r) => columns.map((c) => cell(c.get(r))).join(','))).join('\r\n') + '\r\n';
+  };
+  PA.csv = (rows, columns, filename) => PA.saveFile(new Blob([PA.csvText(rows, columns)], { type: 'text/csv' }), filename || 'table.csv');
 
   // ---------- saving a file ----------
   // On phones the share sheet (Save to Files / Drive / WhatsApp to self); elsewhere a download.

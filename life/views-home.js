@@ -50,6 +50,8 @@
     if (!d.meta.setupDone) root.append(setupCard());
     const nudge = PA.backupNudge();
     if (nudge) root.append(nudge);
+    const recur = PA.recurringCard(d);
+    if (recur) root.append(recur);
 
     // Daily things first: coming up, habit ticks and tasks are one tap away on a phone.
     const up = C.upcoming(d, 30, PA.ui.home).slice(0, 7);
@@ -141,9 +143,41 @@
       chip);
   };
 
+  // ---------- recurring entries (A7.2) ----------
+  // One tap adds this month's rent, EMIs, SIPs, premiums and subscriptions.
+  PA.addRecurring = function (mk) {
+    let n = 0;
+    PA.update((dd) => { const add = C.recurringEntries(dd, mk); n = add.length; dd.transactions.push(...add); });
+    PA.toast(n === 1 ? 'Added 1 entry.' : 'Added ' + n + ' entries.');
+  };
+  PA.recurringCard = function (d) {
+    if (PA.readOnly) return null;
+    const mk = PA.today().slice(0, 7);
+    const due = C.recurringDue(d, mk);
+    if (!due.length) return null;
+    const total = due.reduce((a, r) => a + num(r.amount), 0);
+    return h('section', { class: 'card callout' },
+      h('div', { class: 'card-head' }, h('h2', { text: PA.fmtMonth(mk, true) + ': recurring entries' }), PA.link('money', 'Edit the list')),
+      h('p', { class: 'muted', text: due.map((r) => r.name || 'Entry').join(', ') + ' · ' + PA.money(total) + ' in all' }),
+      h('button', { class: 'btn primary', type: 'button', onclick: () => PA.addRecurring(mk) },
+        'Add this month’s ' + (due.length === 1 ? 'recurring entry' : due.length + ' recurring entries')));
+  };
+
+  // ---------- phone calendar (A7.1) ----------
+  // A button that saves the chosen dates as a .ics file; the phone's calendar imports it
+  // and gives the reminders. kinds: see PA.calc.calendarEvents.
+  PA.calButton = function (kinds, label, filename) {
+    return h('button', { class: 'btn', type: 'button', onclick: () => {
+      const events = C.calendarEvents(PA.store.data, kinds);
+      if (!events.length) { PA.toast('No dates to add yet.'); return; }
+      PA.ics(events, filename);
+    } }, label || 'Add to calendar');
+  };
+
   // ---------- search (shared/search.js) ----------
   // What the search box looks through, and where a hit takes you.
   const show = (page, ui) => () => { Object.assign(PA.ui, ui || {}); PA.go(page); PA.render(); };
+  const taxName = (x) => x.text || (PA.seed.taxPapers.find((p) => p[0] === x.key) || [])[1] || 'Tax paper';
   PA.lifeSearch = [
     {
       label: 'Spending', rows: (d) => d.transactions.slice().sort((a, b) => (a.date < b.date ? 1 : -1)),
@@ -176,6 +210,12 @@
       title: (n) => n.title, sub: (n) => String(n.body || '').slice(0, 80),
       text: (n) => [n.title, n.body],
       open: () => show('vault', { tabs: Object.assign(PA.ui.tabs || {}, { vault: 'notes' }) })(),
+    },
+    {
+      label: 'Tax papers', rows: (d) => d.taxItems.filter((x) => x.done || x.note || (x.files || []).length || x.custom),
+      title: (x) => taxName(x), sub: (x) => 'FY ' + x.fy + (x.done ? ' · collected' : ''),
+      text: (x) => [taxName(x), x.note, x.fy].concat((x.files || []).map((id) => (PA.files.meta(id) || {}).name)),
+      open: () => { PA.ui.tabs = PA.ui.tabs || {}; PA.ui.tabs.vault = 'tax'; PA.go('vault'); PA.render(); },
     },
     {
       label: 'Tasks', rows: (d) => d.tasks,

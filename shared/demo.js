@@ -36,7 +36,7 @@
     const move = (s) => {
       let m;
       if ((m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s))) return PA.addDays(s, days);
-      if ((m = /^(\d{4})-(\d{2})$/.exec(s))) {
+      if ((m = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(s))) { // a month, not a financial year like 2026-27
         const t = +m[1] * 12 + (+m[2] - 1) + months;
         return Math.floor(t / 12) + '-' + pad((t % 12) + 1);
       }

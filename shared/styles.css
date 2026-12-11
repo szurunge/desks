@@ -394,6 +394,10 @@ button.list-title:hover { text-decoration: underline; }
 .viewer-body img.zoomed { max-width: none; max-height: none; cursor: zoom-out; }
 .toast { position: fixed; left: 50%; bottom: max(20px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 50; max-width: min(90vw, 480px); padding: 10px 16px; border-radius: 10px; background: var(--text-primary); color: var(--surface-1); font-size: 0.8125rem; }
 .form-error { color: var(--critical); font-size: 0.8125rem; }
+.pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.hospital-day section h3 { margin: 0 0 6px; font-size: 0.875rem; }
+.family-file .print-only { display: none; }
+@media print { .no-print { display: none !important; } .family-file .print-only { display: block; } }
 .form-error:empty { display: none; }
 
 /* ---------- phone layout (platform.md 3) ---------- */

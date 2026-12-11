@@ -183,6 +183,56 @@
         PA.update((dd) => dd.transactions.push({ id: PA.uid(), date: fDate.value || PA.today(), cat: fCat.value, amount: a, note: fNote.value.trim(), files: [] }));
       } }, fDate, fCat, fAmt, fNote, h('button', { class: 'btn primary', type: 'submit' }, 'Add'));
 
+    // recurring entries (A7.2)
+    const dueNow = C.recurringDue(d, mk);
+    const suggest = () => PA.update((dd) => {
+      const has = (src) => dd.recurring.some((r) => r.src === src);
+      const catLike = (re) => { const b = dd.budget.find((x) => re.test(x.name)); return b ? b.id : ''; };
+      dd.loans.forEach((l) => { if (num(l.emi) && num(l.outstanding) > 0 && !has('loan:' + l.id)) dd.recurring.push({ id: PA.uid(), src: 'loan:' + l.id, name: /emi/i.test(l.name || '') ? l.name : (l.name || 'Loan') + ' EMI', amount: num(l.emi), day: num(l.dueDay) || 5, cat: catLike(/emi|loan/i), active: true }); });
+      // EPF comes out of the salary before take-home, so it is not an entry here.
+      dd.assets.forEach((a) => { if (num(a.monthly) && !/\bEPF\b|provident/i.test(a.name || '') && !has('asset:' + a.id)) dd.recurring.push({ id: PA.uid(), src: 'asset:' + a.id, name: a.name || 'Investment', amount: num(a.monthly), day: 5, cat: catLike(/invest|sip|saving/i), active: true }); });
+      dd.policies.forEach((p) => { if (p.freq === 'monthly' && num(p.premium) && !has('policy:' + p.id)) dd.recurring.push({ id: PA.uid(), src: 'policy:' + p.id, name: (p.insurer || 'Insurance') + ' premium', amount: num(p.premium), day: p.renewal ? Number(p.renewal.slice(8)) : 1, cat: catLike(/insurance|premium/i), active: true }); });
+    });
+    const recurCard = PA.card('Recurring entries',
+      h('p', { class: 'muted', text: 'Rent, EMIs, SIPs, premiums and subscriptions that repeat every month. One tap adds them for the month, here or on Today.' }),
+      PA.crud({
+        id: 'recurring', noun: 'recurring entry', rows: d.recurring,
+        sort: (a, b) => num(a.day) - num(b.day),
+        empty: 'No recurring entries yet.',
+        defaults: { day: 1, cat: '', active: true },
+        extra: [
+          dueNow.length && !PA.readOnly ? h('button', { class: 'btn primary', type: 'button', onclick: () => PA.addRecurring(mk) }, 'Add ' + PA.fmtMonth(mk) + '’s ' + dueNow.length + ' entries') : null,
+          PA.readOnly ? null : h('button', { class: 'btn', type: 'button', onclick: suggest }, 'Suggest from loans, SIPs and premiums'),
+        ],
+        columns: [
+          { label: 'Name', get: (r) => r.name },
+          { label: 'Day', num: true, get: (r) => String(r.day || 1) },
+          { label: 'Category', get: (r) => catName(r.cat) },
+          { label: 'Amount', num: true, get: (r) => PA.money(r.amount) },
+          { label: PA.fmtMonth(mk), get: (r) => (r.active === false ? h('span', { class: 'muted', text: 'Paused' }) : d.transactions.some((t) => t.id === C.recurId(r, mk)) ? PA.chip('good', 'Added') : h('span', { class: 'muted', text: 'Not yet' })) },
+        ],
+        fields: [
+          { key: 'name', label: 'Name', required: true, placeholder: 'e.g. Rent, Car EMI, Index fund SIP', full: true },
+          { key: 'amount', label: 'Amount', type: 'money', min: 0, required: true },
+          { key: 'day', label: 'Day of the month', type: 'number', min: 1, max: 31, step: 1 },
+          { key: 'cat', label: 'Category', type: 'select', options: catOptions },
+          { key: 'active', label: 'Active', type: 'checkbox', hint: 'untick to pause it' },
+        ],
+      }));
+
+    // spending export (A7.7): a CSV for a spreadsheet or the CA
+    const exportCsv = (period, name) => {
+      const rows = C.txInPeriod(d, period);
+      if (!rows.length) { PA.toast('Nothing logged for that period.'); return; }
+      PA.csv(rows, C.spendingColumns(d), 'spending-' + name + '.csv');
+    };
+    const thisYear = mk.slice(0, 4);
+    const fyStart = Number(mk.slice(5) >= '04' ? thisYear : Number(thisYear) - 1);
+    const exportRow = h('div', { class: 'row' },
+      h('button', { class: 'btn small', type: 'button', onclick: () => exportCsv(mk, mk) }, 'Export ' + PA.fmtMonth(mk) + ' (CSV)'),
+      h('button', { class: 'btn small', type: 'button', onclick: () => exportCsv('fy:' + fyStart, 'fy-' + fyStart + '-' + String((fyStart + 1) % 100).padStart(2, '0')) }, 'Export this financial year (CSV)'),
+      h('button', { class: 'btn small', type: 'button', onclick: () => exportCsv(thisYear, thisYear) }, 'Export ' + thisYear + ' (CSV)'));
+
     const bars = Object.keys(spentBy).map((id) => ({ label: catName(id), value: spentBy[id] })).sort((a, b) => b.value - a.value);
     root.append(
       PA.card('Log spending', quick,
@@ -200,7 +250,9 @@
             { label: 'Amount', num: true, get: (r) => PA.money(r.amount) },
           ],
           fields: txFields(catOptions),
-        })),
+        }),
+        exportRow),
+      recurCard,
       h('div', { class: 'grid cols-2' },
         PA.card('Where it went in ' + PA.fmtMonth(mk, true),
           bars.length ? PA.hbars(bars, { fmt: (v) => PA.money(v) }) : h('p', { class: 'muted', text: 'Log a few entries to see the biggest categories.' }),
@@ -252,8 +304,12 @@
           { key: 'value', label: 'Value now', type: 'money', min: 0, required: true },
           { key: 'monthly', label: 'Added every month', type: 'money', min: 0, hint: 'SIP, RD, EPF contribution' },
           { key: 'emergency', label: 'Counts as emergency fund', type: 'checkbox', hint: 'money you can reach within a day or two' },
-          { key: 'notes', label: 'Notes', type: 'textarea', hint: 'Where it is held, nominee. No account numbers or passwords.' },
+          { key: 'where', label: 'Bank or platform', placeholder: 'e.g. SBI, Zerodha, EPFO' },
+          { key: 'last4', label: 'Account no. (last 4 digits only)', inputmode: 'numeric', placeholder: '1234' },
+          { key: 'nominee', label: 'Nominee', hint: 'Shown in the Family file; blank ones are listed there' },
+          { key: 'notes', label: 'Notes', type: 'textarea', hint: 'Where it is held. No full account numbers or passwords.' },
         ],
+        validate: PA.checkLast4,
       })));
 
     // trend
@@ -337,6 +393,7 @@
           { key: 'notes', label: 'Notes', type: 'textarea', hint: 'Prepayment rules, charges. No account numbers.' },
         ],
       }),
+      d.loans.some((l) => num(l.dueDay) && num(l.emi)) ? h('div', { class: 'row' }, PA.calButton(['emi'], 'Add EMI days to calendar', 'emi-days.ics')) : null,
       d.loans.length > 1 ? PA.note('Sorted by interest rate. Extra money saves the most interest when it goes to the loan at the top first.') : null));
 
     // prepayment calculator
@@ -394,6 +451,8 @@
         id: 'policies', noun: 'policy', rows: d.policies,
         sort: (a, b) => String(a.renewal || '9999') < String(b.renewal || '9999') ? -1 : 1,
         empty: 'No policies listed. Add health and life cover first, including any cover from your employers.',
+        extra: d.policies.some((x) => x.renewal) ? PA.calButton(['premium'], 'Add premium dates to calendar', 'premium-dates.ics') : null,
+        validate: PA.checkLast4,
         formNote: 'Keep only the last 4 digits of the policy number here. Store the full policy document in DigiLocker or your files.',
         columns: [
           { label: 'Type', get: (r) => PA.optLabel(O.policyType, r.type) },
@@ -419,7 +478,9 @@
           { key: 'renewal', label: 'Next premium / renewal date', type: 'date' },
           { key: 'nominee', label: 'Nominee' },
           { key: 'ref', label: 'Policy no. (last 4 digits)' },
+          { key: 'where', label: 'Where the paper is kept', placeholder: 'e.g. Blue file; PDF attached below', full: true },
           { key: 'notes', label: 'Notes', type: 'textarea', hint: 'Waiting periods, maternity limit, room rent limit, claim helpline.' },
+          { key: 'files', label: 'Policy papers (PDF or photos)', type: 'files', kind: 'paper' },
         ],
       })));
 
