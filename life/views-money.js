@@ -6,6 +6,75 @@
   const num = C.num, sum = C.sum;
   const dash = '—';
 
+  // ---------- quick "add spending" (the phone's floating + button) ----------
+  // The last category used is a setting of this device only, kept outside the data.
+  const LAST_CAT = 'pa-life-lastCat';
+  const lastCat = () => { try { return PA.ui.lastCat || localStorage.getItem(LAST_CAT) || ''; } catch (e) { return PA.ui.lastCat || ''; } };
+  const rememberCat = (id) => { PA.ui.lastCat = id; try { localStorage.setItem(LAST_CAT, id); } catch (e) { /* private mode */ } };
+  const txFields = (catOptions) => [
+    { key: 'amount', label: 'Amount', type: 'money', min: 0, required: true },
+    { key: 'cat', label: 'Category', type: 'select', options: catOptions },
+    { key: 'date', label: 'Date', type: 'date', required: true },
+    { key: 'note', label: 'Note' },
+    { key: 'files', label: 'Receipt (optional)', type: 'files', kind: 'receipt' },
+  ];
+  PA.addSpending = function () {
+    const d = PA.store.data;
+    const catOptions = [['', 'Uncategorised']].concat(d.budget.map((b) => [b.id, b.name]));
+    const last = lastCat();
+    PA.openForm({
+      title: 'Add spending',
+      fields: txFields(catOptions),
+      values: { date: PA.today(), cat: d.budget.some((b) => b.id === last) ? last : '', files: [] },
+      submitLabel: 'Add',
+      validate: (v) => (num(v.amount) > 0 ? null : 'Type the amount.'),
+      onSubmit: (v) => {
+        rememberCat(v.cat);
+        PA.update((dd) => dd.transactions.push({ id: PA.uid(), date: v.date || PA.today(), cat: v.cat, amount: v.amount, note: v.note, files: v.files }));
+        if (PA.toast) PA.toast('Added ' + PA.money(v.amount) + (v.cat ? ' · ' + PA.optLabel(catOptions, v.cat) : ''));
+      },
+    });
+  };
+
+  // ---------- the home, from Property Desk (platform.md 9) ----------
+  // PA.ui.home is Property Desk's summary, read by app.js (shared/peek.js). Read-only here.
+  const PROPERTY = '../property/';
+  PA.homeCard = function (d, where) {
+    const home = PA.ui.home;
+    const L = C.homeLink(d, home);
+    if (!L) return null;
+    const loan = home.loan;
+    const pos = home.possession || {};
+    const rows = [
+      ['Total cost', num(home.totalCost) ? PA.money(home.totalCost) : null],
+      ['Paid so far', PA.money(L.paid) + (home.paidPct != null ? ' (' + home.paidPct + '%)' : '')],
+      loan ? ['Home loan owed', PA.money(L.loanBalance) + ' (estimate)'] : null,
+      loan && L.monthly ? [loan.phase === 'emi' ? 'EMI' : 'Pre-EMI interest', PA.money(L.monthly) + ' a month'] : null,
+      home.nextDemand ? ['Next payment', (home.nextDemand.name || '') + (num(home.nextDemand.amount) ? ' · ' + PA.money(home.nextDemand.amount) : '') + (home.nextDemand.due ? ' · ' + PA.fmtDate(home.nextDemand.due) : '')] : null,
+      pos.received ? ['Possession', 'Received ' + PA.fmtDate(pos.received)] : pos.expected || pos.promised ? ['Possession expected', PA.fmtDate(pos.expected || pos.promised)] : null,
+    ].filter((r) => r && r[1]);
+    const extra = [];
+    if (where === 'networth' && L.netWorthWithHome != null) {
+      extra.push(h('p', null, h('strong', { text: 'Net worth with the home: ' + PA.money(L.netWorthWithHome, true) }),
+        h('span', { class: 'muted', text: ' · the home counts as what is paid so far (' + PA.money(L.paid, true) + ') minus its loan.' })));
+    }
+    if (where === 'loans' && L.emiWithHome != null && L.monthly) {
+      extra.push(h('p', null, h('strong', { text: 'All EMIs with the home: ' + PA.money(L.emiWithHome) + ' a month' }),
+        L.emiShareWithHome != null ? h('span', { class: 'muted', text: ' · ' + PA.pct(L.emiShareWithHome) + ' of income (your limit: ' + d.settings.emiLimit + '%)' }) : null));
+    }
+    if (L.twice) {
+      const what = [L.loanTwice ? 'a home loan on the Loans page' : null, L.assetTwice ? 'a “Property” entry on this Net worth page' : null].filter(Boolean).join(' and ');
+      extra.push(h('p', null, PA.chip('warning', 'Counted twice?'),
+        h('span', { text: ' Property Desk already tracks the home, and Life Desk also has ' + what + '. Remove that entry here so the home is counted once; the figures above then include it.' })));
+    }
+    return h('section', { class: 'card' },
+      h('div', { class: 'card-head' }, h('h2', { text: 'From Property Desk' + (home.name ? ': ' + home.name : '') }),
+        h('a', { class: 'link', href: PROPERTY, text: 'Open Property Desk' })),
+      h('dl', { class: 'kv' }, rows.map((r) => [h('dt', { text: r[0] }), h('dd', { text: r[1] })])),
+      extra,
+      PA.note('Read from Property Desk on this device' + (home.asOf ? ', as of ' + PA.fmtDate(home.asOf) : '') + '. Change these figures there, not here.'));
+  };
+
   // ---------- Budget & spending ----------
   V.money = function () {
     const d = PA.store.data;
@@ -88,10 +157,19 @@
       income && unplanned < 0 ? h('p', null, PA.chip('critical', 'Plan is ' + PA.money(-unplanned) + ' more than income')) : null,
       PA.note('A common starting point is about 50% needs, 30% wants and 20% saving. With a baby on the way, your own split may need to look different.'));
     root.append(planCard);
+    const L = C.homeLink(d, PA.ui.home);
+    if (L && L.own6 > 0) {
+      const nd = PA.ui.home.nextDemand;
+      root.append(PA.card('House payments ahead',
+        h('p', null, h('strong', { text: PA.money(L.own6) }), h('span', { text: ' of your own money is needed for the home in the next 6 months (about ' + PA.money(L.own6 / 6) + ' a month).' })),
+        nd ? h('p', { class: 'muted', text: 'Next: ' + (nd.name || 'payment') + (num(nd.amount) ? ' · ' + PA.money(nd.amount) : '') + (nd.due ? ' · ' + PA.fmtDate(nd.due) : '') }) : null,
+        h('a', { class: 'link', href: PROPERTY + '#/payments', text: 'See the plan in Property Desk' }),
+        PA.note('From Property Desk. Keep this money aside in savings so the budget above does not spend it.')));
+    }
 
     // spending
     const fDate = h('input', { type: 'date', value: mk === thisMonth ? PA.today() : mk + '-01', 'aria-label': 'Date' });
-    const fCat = h('select', { 'aria-label': 'Category', value: PA.ui.lastCat && cat[PA.ui.lastCat] ? PA.ui.lastCat : '' },
+    const fCat = h('select', { 'aria-label': 'Category', value: cat[lastCat()] ? lastCat() : '' },
       catOptions.map((op) => h('option', { value: op[0] }, op[1])));
     const fAmt = h('input', { type: 'number', min: 0, step: 'any', inputmode: 'decimal', placeholder: 'Amount', 'aria-label': 'Amount', 'data-fid': 'qa-amt' });
     const fNote = h('input', { type: 'text', placeholder: 'Note (optional)', 'aria-label': 'Note' });
@@ -100,9 +178,9 @@
         e.preventDefault();
         const a = Number(fAmt.value);
         if (!a) { fAmt.focus(); return; }
-        PA.ui.lastCat = fCat.value;
+        rememberCat(fCat.value);
         fAmt.focus();
-        PA.update((dd) => dd.transactions.push({ id: PA.uid(), date: fDate.value || PA.today(), cat: fCat.value, amount: a, note: fNote.value.trim() }));
+        PA.update((dd) => dd.transactions.push({ id: PA.uid(), date: fDate.value || PA.today(), cat: fCat.value, amount: a, note: fNote.value.trim(), files: [] }));
       } }, fDate, fCat, fAmt, fNote, h('button', { class: 'btn primary', type: 'submit' }, 'Add'));
 
     const bars = Object.keys(spentBy).map((id) => ({ label: catName(id), value: spentBy[id] })).sort((a, b) => b.value - a.value);
@@ -113,19 +191,15 @@
           filter: (t) => String(t.date || '').slice(0, 7) === mk,
           sort: (a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0),
           empty: 'Nothing logged for ' + PA.fmtMonth(mk, true) + ' yet.',
-          defaults: () => ({ date: PA.today(), cat: '' }),
+          defaults: () => ({ date: PA.today(), cat: '', files: [] }),
           columns: [
             { label: 'Date', get: (r) => PA.fmtDate(r.date, { year: undefined }) },
             { label: 'Category', get: (r) => catName(r.cat) },
             { label: 'Note', get: (r) => r.note },
+            { label: 'Receipt', get: (r) => PA.files.chips(r.files) },
             { label: 'Amount', num: true, get: (r) => PA.money(r.amount) },
           ],
-          fields: [
-            { key: 'date', label: 'Date', type: 'date', required: true },
-            { key: 'amount', label: 'Amount', type: 'money', min: 0, required: true },
-            { key: 'cat', label: 'Category', type: 'select', options: catOptions },
-            { key: 'note', label: 'Note' },
-          ],
+          fields: txFields(catOptions),
         })),
       h('div', { class: 'grid cols-2' },
         PA.card('Where it went in ' + PA.fmtMonth(mk, true),
@@ -156,6 +230,8 @@
         PA.stat({ label: 'Emergency fund', value: PA.money(C.emergencyFund(d), true),
           meter: ef == null ? null : ef / (num(d.settings.efMonths) || 6), meterOpts: { label: 'Emergency fund against target' },
           sub: ef == null ? 'Tick “emergency fund” on the accounts that hold it' : PA.fix(ef) + ' of ' + d.settings.efMonths + ' months of expenses' })));
+    const homeNw = PA.homeCard(d, 'networth');
+    if (homeNw) root.append(homeNw);
 
     root.append(PA.card('What you own',
       PA.segBar(C.allocation(d), { fmt: (v) => PA.money(v, true), label: 'Assets by type', empty: 'Add what you own to see how it is spread.' }),
@@ -232,6 +308,8 @@
           meterOpts: { status: ratio > limit ? 'critical' : null, label: 'EMI share against limit' },
           sub: income ? 'Your limit: ' + d.settings.emiLimit + '% of income' : PA.link('settings', 'Add your income') }),
         PA.stat({ label: 'Average interest rate', value: avg == null ? dash : PA.fix(avg, 2) + '%', sub: 'Weighted by amount owed' })));
+    const homeLoans = PA.homeCard(d, 'loans');
+    if (homeLoans) root.append(homeLoans);
 
     root.append(PA.card('Your loans',
       PA.crud({

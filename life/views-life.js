@@ -402,7 +402,7 @@
     const d = PA.store.data;
     const open = PA.openTasks(d);
     const done = d.tasks.filter((t) => t.done).sort((a, b) => (String(a.doneAt) < String(b.doneAt) ? 1 : -1));
-    const up = C.upcoming(d, 60);
+    const up = C.upcoming(d, 60, PA.ui.home);
     const showDone = PA.ui.showDone;
 
     return h('div', { class: 'page' },

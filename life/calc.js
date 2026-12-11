@@ -203,13 +203,16 @@
     if (dd < now.getDate()) { m++; dd = Math.min(day, last(m)); }
     return PA.iso(new Date(y, m, dd));
   };
-  C.upcoming = function (d, days) {
+  // home: Property Desk's summary (platform.md 9), or null. Its next demand is listed too.
+  C.upcoming = function (d, days, home) {
     const out = [];
-    const push = (date, title, kind, page) => {
+    const push = (date, title, kind, page, href) => {
       const k = PA.daysUntil(date);
       if (k == null || k > days || k < -45) return;
-      out.push({ date, title, kind, page, days: k });
+      out.push({ date, title, kind, page, days: k, href: href || null });
     };
+    const nd = home && home.nextDemand;
+    if (nd && nd.due) push(nd.due, 'House: ' + (nd.name || 'next payment') + (num(nd.amount) ? ' · ' + PA.money(nd.amount) : ''), 'Home', null, '../property/#/payments');
     d.tasks.forEach((t) => { if (!t.done && t.due) push(t.due, t.title, 'Task', 'planner'); });
     d.policies.forEach((p) => {
       if (p.renewal) push(p.renewal, (p.insurer || PA.optLabel(PA.opts.policyType, p.type)) + ' premium / renewal', 'Insurance', 'insurance');
@@ -222,6 +225,30 @@
     const p = C.pregnancy(d);
     if (p && !p.born) push(p.due, 'Baby due date', 'Baby', 'baby');
     return out.sort((a, b) => a.days - b.days);
+  };
+
+  // ---------- the home, from Property Desk (platform.md 9) ----------
+  // home = the summary Property Desk saves with its data. Figures there are estimates.
+  // A home loan or a "Property" asset typed into Life Desk as well would count the home
+  // twice, so the combined figures are left out until that entry is removed.
+  C.homeLink = function (d, home) {
+    if (!home || !home.version) return null;
+    const loan = home.loan || null;
+    const loanBalance = loan ? num(loan.balance) : 0;
+    const paid = num(home.paid);
+    const loanTwice = !!loan && d.loans.some((l) => l.type === 'home' && num(l.outstanding) > 0);
+    const assetTwice = d.assets.some((a) => a.cls === 'property');
+    const twice = loanTwice || assetTwice;
+    const equity = paid - loanBalance;
+    const monthly = loan ? num(loan.monthly) : 0;
+    const income = C.income(d);
+    return {
+      paid, loanBalance, equity, monthly, loanTwice, assetTwice, twice,
+      netWorthWithHome: twice ? null : C.assetsTotal(d) - C.debtTotal(d) + equity,
+      emiWithHome: twice ? null : C.emiTotal(d) + monthly,
+      emiShareWithHome: twice || !income ? null : (C.emiTotal(d) + monthly) / income,
+      own6: num(home.ownMoneyNext6),
+    };
   };
 
   // ---------- roadmap ----------

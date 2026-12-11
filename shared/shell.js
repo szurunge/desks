@@ -13,6 +13,8 @@
 //   migrate:  (doc) => doc           upgrades an older document; must be deterministic
 //   mergeKeys: { snapshots: 'month' } sync: arrays of records matched by a key other than id
 //   describe: (collection, record) => text   sync: a record's name in the "What changed" list
+//   search:   [{ label, rows, title, sub, text, open }]  sources for the search box (shared/search.js)
+//   fab:      { label, onClick }     phones: a round "+" button over every page (hidden on view-only devices)
 // }
 (function () {
   'use strict';
@@ -34,6 +36,8 @@
     folder: [['path', 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z']],
     sliders: [['path', 'M4 7h10M18 7h2M4 17h2M10 17h10'], ['circle', { cx: 16, cy: 7, r: 2 }], ['circle', { cx: 8, cy: 17, r: 2 }]],
     dot: [['circle', { cx: 12, cy: 12, r: 3 }]],
+    search: [['circle', { cx: 11, cy: 11, r: 7 }], ['path', 'M20 20l-4-4']],
+    plus: [['path', 'M12 5v14M5 12h14']],
     more: [['circle', { cx: 5, cy: 12, r: 1.4 }], ['circle', { cx: 12, cy: 12, r: 1.4 }], ['circle', { cx: 19, cy: 12, r: 1.4 }]],
   };
   PA.icon = (name) => s('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' },
@@ -57,6 +61,9 @@
         h('div', { class: 'brand' },
           h('span', { class: 'brand-mark', 'aria-hidden': 'true' }),
           h('span', { class: 'brand-name', text: desk.title }),
+          desk.search && PA.search
+            ? h('button', { class: 'icon-btn brand-search', type: 'button', title: 'Search (/)', 'aria-label': 'Search', onclick: () => PA.search.open() }, PA.icon('search'))
+            : null,
           h('span', { class: 'brand-status', id: 'brand-status', 'aria-hidden': 'true' })),
         h('nav', { class: 'nav', id: 'nav', 'aria-label': 'Sections' }),
         h('div', { class: 'side-foot' },
@@ -65,7 +72,10 @@
           h('button', { class: 'btn-link', id: 'text-btn', type: 'button' }),
           h('a', { class: 'btn-link', href: '../', text: 'All desks' }))),
       h('main', { class: 'main', id: 'main', tabindex: '-1' }, h('p', { class: 'muted', text: 'Loading…' })),
-      h('nav', { class: 'tabbar', id: 'tabbar', 'aria-label': 'Main pages' }));
+      h('nav', { class: 'tabbar', id: 'tabbar', 'aria-label': 'Main pages' }),
+      desk.fab
+        ? h('button', { class: 'fab', id: 'fab', type: 'button', 'aria-label': desk.fab.label, title: desk.fab.label, onclick: () => desk.fab.onClick() }, PA.icon('plus'))
+        : document.createComment('no fab'));
     if (!document.getElementById('tooltip')) document.body.append(h('div', { id: 'tooltip', class: 'tooltip', hidden: true }));
   }
 
@@ -186,6 +196,8 @@
     document.title = (TITLES[page] || page) + ' · ' + desk.title;
     drawNav();
     drawStatus();
+    const fab = document.getElementById('fab');
+    if (fab) fab.hidden = !!PA.readOnly;
     window.scrollTo(0, y);
     if (fid) {
       const el = main.querySelector('[data-fid="' + CSS.escape(fid) + '"]');
@@ -210,6 +222,15 @@
       document.getElementById('main').focus({ preventScroll: true });
     });
     PA.store.onChange = drawStatus;
+    if (desk.search && PA.search) {
+      document.addEventListener('keydown', (e) => {
+        const t = e.target;
+        if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return;
+        if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+        e.preventDefault();
+        PA.search.open();
+      });
+    }
     return PA.store.load().then(async () => {
       drawTheme();
       if (PA.sync && PA.store.mode !== 'error' && !PA.store.demo) { // never sync demo data
